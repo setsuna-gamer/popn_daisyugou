@@ -1,0 +1,128 @@
+"""pop'n music 2 (PS1, CD image) songs in the shape proto_stage3 takes from P13.
+
+  song table  SLPM_862.94 0x83b30, 36 bytes x 60: w[6] song id (= XA index), w[7] chart file (raw),
+              w[10] keymap file, w[11] bank file.
+  XA table    0x84814, 20 bytes by song id (w[6]).
+  pitch table 0x852c0, 128 u32 (entries 0..107 identical to pop'n 5).
+Key-sound map (PS1 1-3): 128 entries (script base 0x800), sample base 0x80, chart sound numbers 128..
+"""
+import os, struct
+from iso import Iso
+from pak import files
+from ps1lz import unpack
+from previewmix import mix_preview
+from popn8 import P8
+from popn5 import container, bank14_from, bgm14_ps1
+from popn4 import convert_chart4
+from popn3 import _est_level
+import xa, tim
+import genrefont as GF
+import songs2 as S2
+
+EXE, POPDATA, XAFILE = '/SLPM_862.94', '/POPDATA.PAK', '/POP2XA.PAK'
+SONG_TAB, SONG_REC, XA_TAB, PITCH_OFF = 0x83b30, 36, 0x84814, 0x852c0
+BANNER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'banners2')
+
+
+class Disc2:
+    _cache = {}
+
+    def __init__(self, path):
+        iso = Iso(path)
+        r = {p: x for p, x in iso.walk()}
+        self.path, self.iso = path, iso
+        self.exe = iso.read(r[EXE]['lba'], r[EXE]['size'])
+        self.files = files(iso.read(r[POPDATA]['lba'], r[POPDATA]['size']))
+        self.xa = r[XAFILE]
+        self.xa_tab = XA_TAB
+        self.pitch = struct.unpack_from('<128I', self.exe, PITCH_OFF)
+        self.recs = [struct.unpack_from('<18H', self.exe, SONG_TAB + i * SONG_REC) for i in range(60)]
+        self._xa_ch = {}
+        self._sheets = {}
+
+    @classmethod
+    def get(cls, path):
+        if path not in cls._cache:
+            cls._cache[path] = cls(path)
+        return cls._cache[path]
+
+    def is_chart(self, k):
+        if not (0 <= k < len(self.files)):
+            return False
+        x = self.files[k]
+        return 64 < len(x) < 0x10000 and x[:2] == b'\0\0' and x[4:6] == b'\0\0' and x[8:10] == b'\0\0'
+
+    def chart(self, k):
+        c = self.files[k]
+        return [struct.unpack_from('<HBB', c, j) for j in range(0, len(c) - 3, 4)]
+
+    def xa_song(self, song):
+        ch, start, length = struct.unpack_from('<3I', self.exe, self.xa_tab + 20 * song)
+        if ch not in self._xa_ch:
+            self._xa_ch[ch] = xa.channel_sectors(self.path, self.xa['lba'], self.xa['size'] // 2048, ch)
+        return xa.decode_sectors(self._xa_ch[ch][start:start + length])
+
+    def genre_sheet(self, fid):
+        if fid not in self._sheets:
+            x = self.files[fid]
+            raw = x if x[:4] == b'\x10\0\0\0' else unpack(x)[1]
+            self._sheets[fid] = tim.decode(raw)
+        return self._sheets[fid]
+
+
+class P2(P8):
+    def __init__(self, path, index, stand_in):
+        self.ver, self.index = 2, index
+        disc = self.disc = Disc2.get(path)
+        main = disc.recs[index]
+        song_id = main[6]
+        n_ev = disc.chart(main[7])
+        b5_id = main[7] - 1
+        b5 = None
+        if disc.is_chart(b5_id):
+            ev5 = disc.chart(b5_id)
+            if len(ev5) < len(n_ev) * 2:
+                b5 = ev5
+        h_rec = disc.recs[S2.HYPER_REC[index]] if index in S2.HYPER_REC else None
+        hy = disc.chart(h_rec[7]) if h_rec else None
+        n14 = convert_chart4(n_ev, first_snd=128)
+        h14 = convert_chart4(hy, first_snd=128) if hy else None
+        b514 = convert_chart4(b5, first_snd=128, five_btn=True) if b5 else None
+        secs = [n14, h14, b514, None, n14, n14]
+        chart = container(secs)
+        km, bk = main[10], main[11]
+        self.sd_files = [bank14_from(disc, disc.files[km], disc.files[bk], n_entries=128, sample_base=0x80),
+                         chart, bgm14_ps1(disc, song_id)]
+        self.preview = mix_preview(*self.sd_files)
+        nlv = _est_level(n14)
+        hlv = _est_level(h14) if h14 else 0
+        b5lv = max(1, nlv - 4) if b514 else 0
+        self.levels = bytes(max(0, min(x, 0x7f)) for x in (nlv, hlv, b5lv, 0, nlv, nlv))
+        self.genre = S2.GENRE[index].encode('cp932')
+        self.title = S2.TITLE[index].encode('cp932')
+        self.artist = S2.ARTIST[index]
+        self.comment = S2.COMMENT[index].encode('cp932')
+        self.band = S2.BAND.get(index, 0)
+        self.char_src = stand_in
+        self.char_ids, self.chars, self.bg_src, self.bg = stand_in.char_ids, stand_in.chars, stand_in, stand_in.bg
+
+    def image(self, off):
+        from PIL import Image
+        if off == 0x10:
+            return GF.render_title(self.title.decode('cp932'))
+        if off == 0x18:
+            return GF.render_title(self.artist or ' ')
+        if off == 0x40:
+            import remybanners as RB
+            fn = os.path.join(BANNER_DIR, '%d.png' % self.index)
+            im = RB.get_banner(self.ver, self.index, self.title, self.genre, local_path=fn)
+            if im is not None:
+                return im
+            fid, col, row = S2.TILE[self.index]
+            sheet = self.disc.genre_sheet(fid)
+            tile = sheet.crop((col * 64, row * 16, (col + 1) * 64, (row + 1) * 16)).convert('RGBA')
+            return tile.resize((244, 58), Image.LANCZOS)
+        raise KeyError(off)
+
+    def sprite(self, off):
+        raise KeyError(off)

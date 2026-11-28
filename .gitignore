@@ -1,0 +1,33 @@
+# Build outputs & caches (12GB+ ISO, audio/sprite caches, build logs)
+build/
+
+# Python bytecode & virtualenvs
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Disc images & large binaries
+*.iso
+*.ISO
+*.bin
+*.BIN
+*.cue
+*.CUE
+*.img
+*.IMG
+*.log
+
+# Local-only notes (user rule: keep *.local.md out of git)
+*.local.md
+
+# Local copyrighted banner/logo assets (auto-fetched/generated via remybanners.py & categories.py)
+assets/banners*/
+categoryimage/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

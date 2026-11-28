@@ -1,0 +1,2376 @@
+{
+  "1": {
+    "genre": "ポップス",
+    "title": "I REALLY WANT TO HURT YOU",
+    "charts": {
+      "EX": {
+        "chart_id": "I_REALLY_WANT_TO_HURT_YOU_EX",
+        "series": "1",
+        "notes": 684,
+        "level": 38,
+        "df": "abad99ab29e8",
+        "file": "1_EX.json"
+      }
+    }
+  },
+  "4": {
+    "genre": "ニューレイヴポップ",
+    "title": "Run To You",
+    "charts": {
+      "N": {
+        "chart_id": "Run_To_You_N",
+        "series": "16",
+        "notes": 362,
+        "level": 24,
+        "df": "9b6f20afc77f",
+        "file": "4_N.json"
+      },
+      "H": {
+        "chart_id": "Run_To_You_H",
+        "series": "16",
+        "notes": 693,
+        "level": 32,
+        "df": "f74715335ad8",
+        "file": "4_H.json"
+      },
+      "EX": {
+        "chart_id": "Run_To_You_EX",
+        "series": "16",
+        "notes": 1101,
+        "level": 42,
+        "df": "c12648b6155e",
+        "file": "4_EX.json"
+      }
+    }
+  },
+  "5": {
+    "genre": "ハイパーＪパーティーロック",
+    "title": "MIRACLE FLYER!!",
+    "charts": {
+      "N": {
+        "chart_id": "MIRACLE_FLYER_N",
+        "series": "16",
+        "notes": 521,
+        "level": 28,
+        "df": "dbba1a4a72c8",
+        "file": "5_N.json"
+      },
+      "H": {
+        "chart_id": "MIRACLE_FLYER_H",
+        "series": "16",
+        "notes": 1004,
+        "level": 38,
+        "df": "c703770ad8cb",
+        "file": "5_H.json"
+      },
+      "EX": {
+        "chart_id": "MIRACLE_FLYER_EX",
+        "series": "16",
+        "notes": 1282,
+        "level": 44,
+        "df": "8de551a0e44e",
+        "file": "5_EX.json"
+      }
+    }
+  },
+  "6": {
+    "genre": "ピコパンク",
+    "title": "マスカレード・ア・ゴーゴー",
+    "charts": {
+      "N": {
+        "chart_id": "マスカレードアゴーゴー_N",
+        "series": "16",
+        "notes": 476,
+        "level": 27,
+        "df": "be97cc6e26e2",
+        "file": "6_N.json"
+      },
+      "H": {
+        "chart_id": "マスカレードアゴーゴー_H",
+        "series": "16",
+        "notes": 829,
+        "level": 40,
+        "df": "ad3d86be3568",
+        "file": "6_H.json"
+      },
+      "EX": {
+        "chart_id": "マスカレードアゴーゴー_EX",
+        "series": "16",
+        "notes": 1064,
+        "level": 44,
+        "df": "7f08dc2e91cb",
+        "file": "6_EX.json"
+      }
+    }
+  },
+  "7": {
+    "genre": "スウィンギングポップ",
+    "title": "パラソル",
+    "charts": {
+      "N": {
+        "chart_id": "パラソル_N",
+        "series": "16",
+        "notes": 315,
+        "level": 22,
+        "df": "368b6fed03c1",
+        "file": "7_N.json"
+      },
+      "H": {
+        "chart_id": "パラソル_H",
+        "series": "16",
+        "notes": 568,
+        "level": 31,
+        "df": "a24fe7b8823c",
+        "file": "7_H.json"
+      },
+      "EX": {
+        "chart_id": "パラソル_EX",
+        "series": "16",
+        "notes": 874,
+        "level": 39,
+        "df": "da3ac456cfcd",
+        "file": "7_EX.json"
+      }
+    }
+  },
+  "8": {
+    "genre": "チアパラ",
+    "title": "3・2・1→Smile！",
+    "charts": {
+      "N": {
+        "chart_id": "321Smile_N",
+        "series": "16",
+        "notes": 338,
+        "level": 19,
+        "df": "b0598cf737b9",
+        "file": "8_N.json"
+      },
+      "H": {
+        "chart_id": "321Smile_H",
+        "series": "16",
+        "notes": 705,
+        "level": 33,
+        "df": "13eac6e6377b",
+        "file": "8_H.json"
+      },
+      "EX": {
+        "chart_id": "321Smile_EX",
+        "series": "16",
+        "notes": 1026,
+        "level": 43,
+        "df": "b3776cbfad3b",
+        "file": "8_EX.json"
+      }
+    }
+  },
+  "9": {
+    "genre": "ボールヅアウトロック",
+    "title": "プリンシプル",
+    "charts": {
+      "N": {
+        "chart_id": "プリンシプル_N",
+        "series": "16",
+        "notes": 790,
+        "level": 31,
+        "df": "c648edcc09f2",
+        "file": "9_N.json"
+      },
+      "H": {
+        "chart_id": "プリンシプル_H",
+        "series": "16",
+        "notes": 1292,
+        "level": 42,
+        "df": "9fb2791f2d21",
+        "file": "9_H.json"
+      },
+      "EX": {
+        "chart_id": "プリンシプル_EX",
+        "series": "16",
+        "notes": 1500,
+        "level": 46,
+        "df": "945ed4f53766",
+        "file": "9_EX.json"
+      }
+    }
+  },
+  "10": {
+    "genre": "カフェパーティー",
+    "title": "EURO PICCOLA",
+    "charts": {
+      "N": {
+        "chart_id": "EURO_PICCOLA_N",
+        "series": "16",
+        "notes": 301,
+        "level": 21,
+        "df": "7e604fb9f8c8",
+        "file": "10_N.json"
+      },
+      "H": {
+        "chart_id": "EURO_PICCOLA_H",
+        "series": "16",
+        "notes": 556,
+        "level": 32,
+        "df": "d6901e98d41e",
+        "file": "10_H.json"
+      },
+      "EX": {
+        "chart_id": "EURO_PICCOLA_EX",
+        "series": "16",
+        "notes": 769,
+        "level": 38,
+        "df": "a6d53ea032f5",
+        "file": "10_EX.json"
+      }
+    }
+  },
+  "11": {
+    "genre": "チップポップ",
+    "title": "ＥＦＦＥＣＴ",
+    "charts": {
+      "N": {
+        "chart_id": "EFFECT_N",
+        "series": "16",
+        "notes": 444,
+        "level": 27,
+        "df": "3d33fac73a7e",
+        "file": "11_N.json"
+      },
+      "H": {
+        "chart_id": "EFFECT_H",
+        "series": "16",
+        "notes": 672,
+        "level": 34,
+        "df": "58287d555a08",
+        "file": "11_H.json"
+      },
+      "EX": {
+        "chart_id": "EFFECT_EX",
+        "series": "16",
+        "notes": 990,
+        "level": 41,
+        "df": "68f1b180f702",
+        "file": "11_EX.json"
+      }
+    }
+  },
+  "12": {
+    "genre": "アンビション",
+    "title": "existence",
+    "charts": {
+      "N": {
+        "chart_id": "existence_N",
+        "series": "16",
+        "notes": 318,
+        "level": 22,
+        "df": "2f1db23c8b54",
+        "file": "12_N.json"
+      },
+      "H": {
+        "chart_id": "existence_H",
+        "series": "16",
+        "notes": 598,
+        "level": 32,
+        "df": "c03470559a01",
+        "file": "12_H.json"
+      },
+      "EX": {
+        "chart_id": "existence_EX",
+        "series": "16",
+        "notes": 826,
+        "level": 36,
+        "df": "86f5312b9792",
+        "file": "12_EX.json"
+      }
+    }
+  },
+  "13": {
+    "genre": "ポップコーンパーティー",
+    "title": "microwave popcorn",
+    "charts": {
+      "N": {
+        "chart_id": "microwave_popcorn_N",
+        "series": "16",
+        "notes": 441,
+        "level": 28,
+        "df": "085cdb0cd74d",
+        "file": "13_N.json"
+      },
+      "H": {
+        "chart_id": "microwave_popcorn_H",
+        "series": "16",
+        "notes": 810,
+        "level": 37,
+        "df": "08e8c73b1881",
+        "file": "13_H.json"
+      },
+      "EX": {
+        "chart_id": "microwave_popcorn_EX",
+        "series": "16",
+        "notes": 1227,
+        "level": 45,
+        "df": "7cb3f7a8880e",
+        "file": "13_EX.json"
+      }
+    }
+  },
+  "14": {
+    "genre": "ガールズオルタナティブ",
+    "title": "証",
+    "charts": {
+      "N": {
+        "chart_id": "証_N",
+        "series": "16",
+        "notes": 413,
+        "level": 26,
+        "df": "778a95a0e66c",
+        "file": "14_N.json"
+      },
+      "H": {
+        "chart_id": "証_H",
+        "series": "16",
+        "notes": 785,
+        "level": 35,
+        "df": "4637df3c68a4",
+        "file": "14_H.json"
+      },
+      "EX": {
+        "chart_id": "証_EX",
+        "series": "16",
+        "notes": 1077,
+        "level": 43,
+        "df": "17928473ecb8",
+        "file": "14_EX.json"
+      }
+    }
+  },
+  "15": {
+    "genre": "ムードテクノ",
+    "title": "純愛ホスト☆午前５時",
+    "charts": {
+      "N": {
+        "chart_id": "純愛ホスト午前5時_N",
+        "series": "16",
+        "notes": 391,
+        "level": 24,
+        "df": "9e25619401ef",
+        "file": "15_N.json"
+      },
+      "H": {
+        "chart_id": "純愛ホスト午前5時_H",
+        "series": "16",
+        "notes": 639,
+        "level": 31,
+        "df": "85d39506b2d3",
+        "file": "15_H.json"
+      },
+      "EX": {
+        "chart_id": "純愛ホスト午前5時_EX",
+        "series": "16",
+        "notes": 835,
+        "level": 39,
+        "df": "11047694b615",
+        "file": "15_EX.json"
+      }
+    }
+  },
+  "16": {
+    "genre": "浪速っ子ブギ",
+    "title": "こなもん屋人情歌",
+    "charts": {
+      "N": {
+        "chart_id": "こなもん屋人情歌_N",
+        "series": "16",
+        "notes": 375,
+        "level": 27,
+        "df": "b83ad33b6ba4",
+        "file": "16_N.json"
+      },
+      "H": {
+        "chart_id": "こなもん屋人情歌_H",
+        "series": "16",
+        "notes": 783,
+        "level": 37,
+        "df": "f22ccafc1ad7",
+        "file": "16_H.json"
+      },
+      "EX": {
+        "chart_id": "こなもん屋人情歌_EX",
+        "series": "16",
+        "notes": 1098,
+        "level": 45,
+        "df": "5d1dbdb54757",
+        "file": "16_EX.json"
+      }
+    }
+  },
+  "17": {
+    "genre": "カプセルプリンセス",
+    "title": "ふしぎなくすり",
+    "charts": {
+      "N": {
+        "chart_id": "ふしぎなくすり_N",
+        "series": "17",
+        "notes": 357,
+        "level": 22,
+        "df": "c3e7f01ba3e8",
+        "file": "17_N.json"
+      },
+      "H": {
+        "chart_id": "ふしぎなくすり_H",
+        "series": "17",
+        "notes": 798,
+        "level": 35,
+        "df": "d9b2a78467dc",
+        "file": "17_H.json"
+      },
+      "EX": {
+        "chart_id": "ふしぎなくすり_EX",
+        "series": "17",
+        "notes": 1020,
+        "level": 40,
+        "df": "4d34fb788c5a",
+        "file": "17_EX.json"
+      }
+    }
+  },
+  "18": {
+    "genre": "メリケンロック",
+    "title": "NA NA NA ロケンロー・キング",
+    "charts": {
+      "N": {
+        "chart_id": "NA_NA_NA_ロケンローキング_N",
+        "series": "16",
+        "notes": 319,
+        "level": 19,
+        "df": "597dc359619c",
+        "file": "18_N.json"
+      },
+      "H": {
+        "chart_id": "NA_NA_NA_ロケンローキング_H",
+        "series": "16",
+        "notes": 615,
+        "level": 33,
+        "df": "820eb67d2904",
+        "file": "18_H.json"
+      },
+      "EX": {
+        "chart_id": "NA_NA_NA_ロケンローキング_EX",
+        "series": "16",
+        "notes": 874,
+        "level": 39,
+        "df": "eca47bab45fb",
+        "file": "18_EX.json"
+      }
+    }
+  },
+  "19": {
+    "genre": "スムーズソウル",
+    "title": "Runnin' Away",
+    "charts": {
+      "N": {
+        "chart_id": "Runnin_Away_N",
+        "series": "16",
+        "notes": 386,
+        "level": 26,
+        "df": "c0b647a4d0f3",
+        "file": "19_N.json"
+      },
+      "H": {
+        "chart_id": "Runnin_Away_H",
+        "series": "16",
+        "notes": 662,
+        "level": 32,
+        "df": "f8d922012e94",
+        "file": "19_H.json"
+      },
+      "EX": {
+        "chart_id": "Runnin_Away_EX",
+        "series": "16",
+        "notes": 1038,
+        "level": 42,
+        "df": "d2b5aa2bf688",
+        "file": "19_EX.json"
+      }
+    }
+  },
+  "20": {
+    "genre": "Ｊ－テクノトランスREMIX",
+    "title": "Quick Master -Naked Trance Mix-",
+    "charts": {
+      "N": {
+        "chart_id": "Quick_Master_Naked_Trance_Mix_N",
+        "series": "16",
+        "notes": 350,
+        "level": 25,
+        "df": "f86045828d92",
+        "file": "20_N.json"
+      },
+      "H": {
+        "chart_id": "Quick_Master_Naked_Trance_Mix_H",
+        "series": "16",
+        "notes": 686,
+        "level": 34,
+        "df": "f8e979bd34b5",
+        "file": "20_H.json"
+      },
+      "EX": {
+        "chart_id": "Quick_Master_Naked_Trance_Mix_EX",
+        "series": "16",
+        "notes": 957,
+        "level": 43,
+        "df": "212eb0349ff2",
+        "file": "20_EX.json"
+      }
+    }
+  },
+  "21": {
+    "genre": "クッキーファンタジー",
+    "title": "Hearty Party",
+    "charts": {
+      "N": {
+        "chart_id": "Hearty_Party_N",
+        "series": "16",
+        "notes": 315,
+        "level": 24,
+        "df": "0940e6b4a502",
+        "file": "21_N.json"
+      },
+      "H": {
+        "chart_id": "Hearty_Party_H",
+        "series": "16",
+        "notes": 707,
+        "level": 34,
+        "df": "d2705581d205",
+        "file": "21_H.json"
+      },
+      "EX": {
+        "chart_id": "Hearty_Party_EX",
+        "series": "16",
+        "notes": 1029,
+        "level": 42,
+        "df": "4c73d83aa51c",
+        "file": "21_EX.json"
+      }
+    }
+  },
+  "23": {
+    "genre": "サイバーデジビート",
+    "title": "UNLIMITED",
+    "charts": {
+      "N": {
+        "chart_id": "UNLIMITED_N",
+        "series": "16",
+        "notes": 444,
+        "level": 25,
+        "df": "3db3ff4fd64a",
+        "file": "23_N.json"
+      },
+      "H": {
+        "chart_id": "UNLIMITED_H",
+        "series": "16",
+        "notes": 891,
+        "level": 38,
+        "df": "be7fbf1879a9",
+        "file": "23_H.json"
+      },
+      "EX": {
+        "chart_id": "UNLIMITED_EX",
+        "series": "16",
+        "notes": 1127,
+        "level": 43,
+        "df": "43a5b6a48734",
+        "file": "23_EX.json"
+      }
+    }
+  },
+  "24": {
+    "genre": "タワシーポップ",
+    "title": "愛車はタワシで洗ってる!?",
+    "charts": {
+      "N": {
+        "chart_id": "愛車はタワシで洗ってる_N",
+        "series": "16",
+        "notes": 462,
+        "level": 27,
+        "df": "0c83aefe82cb",
+        "file": "24_N.json"
+      },
+      "H": {
+        "chart_id": "愛車はタワシで洗ってる_H",
+        "series": "16",
+        "notes": 715,
+        "level": 34,
+        "df": "7e3a84487414",
+        "file": "24_H.json"
+      },
+      "EX": {
+        "chart_id": "愛車はタワシで洗ってる_EX",
+        "series": "16",
+        "notes": 926,
+        "level": 40,
+        "df": "7ef6f9589d94",
+        "file": "24_EX.json"
+      }
+    }
+  },
+  "25": {
+    "genre": "メロコアＧ",
+    "title": "＠n　H＠ppy　Choice",
+    "charts": {
+      "N": {
+        "chart_id": "n_Hppy_Choice_N",
+        "series": "16",
+        "notes": 380,
+        "level": 24,
+        "df": "2033d49bff76",
+        "file": "25_N.json"
+      },
+      "H": {
+        "chart_id": "n_Hppy_Choice_H",
+        "series": "16",
+        "notes": 875,
+        "level": 39,
+        "df": "7f9dcf798ef5",
+        "file": "25_H.json"
+      },
+      "EX": {
+        "chart_id": "n_Hppy_Choice_EX",
+        "series": "16",
+        "notes": 1170,
+        "level": 44,
+        "df": "d885cab07dc2",
+        "file": "25_EX.json"
+      }
+    }
+  },
+  "26": {
+    "genre": "エモ",
+    "title": "Sorrows",
+    "charts": {
+      "N": {
+        "chart_id": "Sorrows_N",
+        "series": "16",
+        "notes": 475,
+        "level": 29,
+        "df": "9c43548cd69b",
+        "file": "26_N.json"
+      },
+      "H": {
+        "chart_id": "Sorrows_H",
+        "series": "16",
+        "notes": 833,
+        "level": 37,
+        "df": "59896e1eeeb6",
+        "file": "26_H.json"
+      },
+      "EX": {
+        "chart_id": "Sorrows_EX",
+        "series": "16",
+        "notes": 1192,
+        "level": 44,
+        "df": "d15f6cc9291f",
+        "file": "26_EX.json"
+      }
+    }
+  },
+  "29": {
+    "genre": "ワールドツアー",
+    "title": "Miracle 4",
+    "charts": {
+      "EX": {
+        "chart_id": "Miracle_4_EX",
+        "series": "8",
+        "notes": 1140,
+        "level": 46,
+        "df": "87876dd1b5fe",
+        "file": "29_EX.json"
+      }
+    }
+  },
+  "30": {
+    "genre": "ワールドツアー２",
+    "title": "Magical 4",
+    "charts": {
+      "N": {
+        "chart_id": "Magical_4_N",
+        "series": "16",
+        "notes": 333,
+        "level": 28,
+        "df": "07159c830e80",
+        "file": "30_N.json"
+      },
+      "H": {
+        "chart_id": "Magical_4_H",
+        "series": "16",
+        "notes": 753,
+        "level": 40,
+        "df": "86d9e71fa4c4",
+        "file": "30_H.json"
+      },
+      "EX": {
+        "chart_id": "Magical_4_EX",
+        "series": "16",
+        "notes": 1037,
+        "level": 46,
+        "df": "18c4e631c4d8",
+        "file": "30_EX.json"
+      }
+    }
+  },
+  "31": {
+    "genre": "ラヴリーパラダイスチューン",
+    "title": "LOVE☆BA☆ZOOKA！",
+    "charts": {
+      "N": {
+        "chart_id": "LOVEBAZOOKA_N",
+        "series": "16",
+        "notes": 457,
+        "level": 26,
+        "df": "9c4080cac573",
+        "file": "31_N.json"
+      },
+      "H": {
+        "chart_id": "LOVEBAZOOKA_H",
+        "series": "16",
+        "notes": 783,
+        "level": 35,
+        "df": "0b94454f05a9",
+        "file": "31_H.json"
+      },
+      "EX": {
+        "chart_id": "LOVEBAZOOKA_EX",
+        "series": "16",
+        "notes": 1092,
+        "level": 42,
+        "df": "49e39f3fbc90",
+        "file": "31_EX.json"
+      }
+    }
+  },
+  "32": {
+    "genre": "リンク",
+    "title": "空澄みの鵯と",
+    "charts": {
+      "N": {
+        "chart_id": "空澄みの鵯と_N",
+        "series": "16",
+        "notes": 330,
+        "level": 26,
+        "df": "d53306aef23e",
+        "file": "32_N.json"
+      },
+      "H": {
+        "chart_id": "空澄みの鵯と_H",
+        "series": "16",
+        "notes": 752,
+        "level": 38,
+        "df": "5849f4728e54",
+        "file": "32_H.json"
+      },
+      "EX": {
+        "chart_id": "空澄みの鵯と_EX",
+        "series": "16",
+        "notes": 1022,
+        "level": 43,
+        "df": "69b26edf7d42",
+        "file": "32_EX.json"
+      }
+    }
+  },
+  "33": {
+    "genre": "コンテンポラリーネイション３",
+    "title": "Echoes",
+    "charts": {
+      "N": {
+        "chart_id": "Echoes_N",
+        "series": "16",
+        "notes": 315,
+        "level": 21,
+        "df": "c5f72883f841",
+        "file": "33_N.json"
+      },
+      "H": {
+        "chart_id": "Echoes_H",
+        "series": "16",
+        "notes": 757,
+        "level": 39,
+        "df": "7dc13fbd61f8",
+        "file": "33_H.json"
+      },
+      "EX": {
+        "chart_id": "Echoes_EX",
+        "series": "16",
+        "notes": 1037,
+        "level": 46,
+        "df": "b31411b24912",
+        "file": "33_EX.json"
+      }
+    }
+  },
+  "34": {
+    "genre": "ヒンディポップ",
+    "title": "マハラディーン",
+    "charts": {
+      "N": {
+        "chart_id": "マハラディーン_N",
+        "series": "16",
+        "notes": 283,
+        "level": 19,
+        "df": "cb531d994229",
+        "file": "34_N.json"
+      },
+      "H": {
+        "chart_id": "マハラディーン_H",
+        "series": "16",
+        "notes": 539,
+        "level": 31,
+        "df": "33ccea8bc180",
+        "file": "34_H.json"
+      },
+      "EX": {
+        "chart_id": "マハラディーン_EX",
+        "series": "16",
+        "notes": 910,
+        "level": 39,
+        "df": "e1a1cd262bbc",
+        "file": "34_EX.json"
+      }
+    }
+  },
+  "35": {
+    "genre": "スパニッシュバラッド",
+    "title": "Dance to Blue",
+    "charts": {
+      "N": {
+        "chart_id": "Dance_to_Blue_N",
+        "series": "16",
+        "notes": 339,
+        "level": 25,
+        "df": "807c0dcc6757",
+        "file": "35_N.json"
+      },
+      "H": {
+        "chart_id": "Dance_to_Blue_H",
+        "series": "16",
+        "notes": 723,
+        "level": 35,
+        "df": "db4ab7cd481e",
+        "file": "35_H.json"
+      },
+      "EX": {
+        "chart_id": "Dance_to_Blue_EX",
+        "series": "16",
+        "notes": 927,
+        "level": 40,
+        "df": "6d570e9066cc",
+        "file": "35_EX.json"
+      }
+    }
+  },
+  "39": {
+    "genre": "ラウドビーチ",
+    "title": "NAMIノリ//www.",
+    "charts": {
+      "N": {
+        "chart_id": "NAMIノリwww_N",
+        "series": "PMP2",
+        "notes": 378,
+        "level": 23,
+        "df": "206e3bf440cc",
+        "file": "39_N.json"
+      },
+      "H": {
+        "chart_id": "NAMIノリwww_H",
+        "series": "PMP2",
+        "notes": 837,
+        "level": 39,
+        "df": "4216e97262cd",
+        "file": "39_H.json"
+      },
+      "EX": {
+        "chart_id": "NAMIノリwww_EX",
+        "series": "PMP2",
+        "notes": 1325,
+        "level": 44,
+        "df": "0dac5157e82a",
+        "file": "39_EX.json"
+      }
+    }
+  },
+  "40": {
+    "genre": "バイキング",
+    "title": "バイキングマン",
+    "charts": {
+      "N": {
+        "chart_id": "バイキングマン_N",
+        "series": "16",
+        "notes": 499,
+        "level": 30,
+        "df": "db7b15e98fda",
+        "file": "40_N.json"
+      },
+      "H": {
+        "chart_id": "バイキングマン_H",
+        "series": "16",
+        "notes": 926,
+        "level": 41,
+        "df": "d571ac74d1b5",
+        "file": "40_H.json"
+      },
+      "EX": {
+        "chart_id": "バイキングマン_EX",
+        "series": "16",
+        "notes": 1317,
+        "level": 48,
+        "df": "31eb93d4bf3b",
+        "file": "40_EX.json"
+      }
+    }
+  },
+  "43": {
+    "genre": "ケマリ",
+    "title": "Kicky Kemari Kicker",
+    "charts": {
+      "N": {
+        "chart_id": "Kicky_Kemari_Kicker_N",
+        "series": "16",
+        "notes": 444,
+        "level": 29,
+        "df": "246029bb2c7f",
+        "file": "43_N.json"
+      },
+      "H": {
+        "chart_id": "Kicky_Kemari_Kicker_H",
+        "series": "16",
+        "notes": 743,
+        "level": 40,
+        "df": "57d0b8debe90",
+        "file": "43_H.json"
+      },
+      "EX": {
+        "chart_id": "Kicky_Kemari_Kicker_EX",
+        "series": "16",
+        "notes": 1025,
+        "level": 46,
+        "df": "395294c5ffb1",
+        "file": "43_EX.json"
+      }
+    }
+  },
+  "44": {
+    "genre": "マキナ",
+    "title": "SigSig",
+    "charts": {
+      "N": {
+        "chart_id": "SigSig_N",
+        "series": "16",
+        "notes": 537,
+        "level": 28,
+        "df": "266e8e89121f",
+        "file": "44_N.json"
+      },
+      "H": {
+        "chart_id": "SigSig_H",
+        "series": "16",
+        "notes": 788,
+        "level": 36,
+        "df": "a3559ecb3d06",
+        "file": "44_H.json"
+      },
+      "EX": {
+        "chart_id": "SigSig_EX",
+        "series": "16",
+        "notes": 1000,
+        "level": 42,
+        "df": "ebd6a3e66132",
+        "file": "44_EX.json"
+      }
+    }
+  },
+  "46": {
+    "genre": "ネガメロック",
+    "title": "繚乱ヒットチャート",
+    "charts": {
+      "N": {
+        "chart_id": "繚乱ヒットチャート_N",
+        "series": "16",
+        "notes": 678,
+        "level": 29,
+        "df": "13deb2597f5f",
+        "file": "46_N.json"
+      },
+      "H": {
+        "chart_id": "繚乱ヒットチャート_H",
+        "series": "16",
+        "notes": 1097,
+        "level": 41,
+        "df": "9a29fc0f5f15",
+        "file": "46_H.json"
+      },
+      "EX": {
+        "chart_id": "繚乱ヒットチャート_EX",
+        "series": "16",
+        "notes": 1437,
+        "level": 46,
+        "df": "5d8ae3d73b84",
+        "file": "46_EX.json"
+      }
+    }
+  },
+  "47": {
+    "genre": "ハイパージャパネスク２",
+    "title": "華爛漫 -Flowers-",
+    "charts": {
+      "N": {
+        "chart_id": "華爛漫_Flowers_N",
+        "series": "16",
+        "notes": 463,
+        "level": 28,
+        "df": "535fd20ea211",
+        "file": "47_N.json"
+      },
+      "H": {
+        "chart_id": "華爛漫_Flowers_H",
+        "series": "16",
+        "notes": 765,
+        "level": 38,
+        "df": "836177413af7",
+        "file": "47_H.json"
+      },
+      "EX": {
+        "chart_id": "華爛漫_Flowers_EX",
+        "series": "16",
+        "notes": 1028,
+        "level": 44,
+        "df": "d5c3cf0bb984",
+        "file": "47_EX.json"
+      }
+    }
+  },
+  "48": {
+    "genre": "和風プログレッシブ",
+    "title": "たまゆら",
+    "charts": {
+      "N": {
+        "chart_id": "たまゆら_N",
+        "series": "16",
+        "notes": 366,
+        "level": 28,
+        "df": "be4d78151a44",
+        "file": "48_N.json"
+      },
+      "H": {
+        "chart_id": "たまゆら_H",
+        "series": "16",
+        "notes": 755,
+        "level": 39,
+        "df": "cf365e85d4a2",
+        "file": "48_H.json"
+      },
+      "EX": {
+        "chart_id": "たまゆら_EX",
+        "series": "16",
+        "notes": 1075,
+        "level": 47,
+        "df": "909460eb36fe",
+        "file": "48_EX.json"
+      }
+    }
+  },
+  "49": {
+    "genre": "忍者メタル",
+    "title": "背水之陣",
+    "charts": {
+      "N": {
+        "chart_id": "背水之陣_N",
+        "series": "17",
+        "notes": 593,
+        "level": 30,
+        "df": "d3a2036c335b",
+        "file": "49_N.json"
+      },
+      "H": {
+        "chart_id": "背水之陣_H",
+        "series": "17",
+        "notes": 1167,
+        "level": 43,
+        "df": "e26eee3ca793",
+        "file": "49_H.json"
+      },
+      "EX": {
+        "chart_id": "背水之陣_EX",
+        "series": "17",
+        "notes": 1531,
+        "level": 47,
+        "df": "ef3a389f6128",
+        "file": "49_EX.json"
+      }
+    }
+  },
+  "50": {
+    "genre": "フォレストスノウ２",
+    "title": "白夜幻燈",
+    "charts": {
+      "N": {
+        "chart_id": "白夜幻燈_N",
+        "series": "18",
+        "notes": 331,
+        "level": 25,
+        "df": "b4f0d01ffaa2",
+        "file": "50_N.json"
+      },
+      "H": {
+        "chart_id": "白夜幻燈_H",
+        "series": "18",
+        "notes": 760,
+        "level": 36,
+        "df": "945c347f29e1",
+        "file": "50_H.json"
+      },
+      "EX": {
+        "chart_id": "白夜幻燈_EX",
+        "series": "18",
+        "notes": 1168,
+        "level": 47,
+        "df": "85bcbfc4b059",
+        "file": "50_EX.json"
+      }
+    }
+  },
+  "51": {
+    "genre": "カグランジ",
+    "title": "生きてこそ～特別版～",
+    "charts": {
+      "N": {
+        "chart_id": "生きてこそ特別版_N",
+        "series": "PMP2",
+        "notes": 381,
+        "level": 25,
+        "df": "56a55d48460b",
+        "file": "51_N.json"
+      },
+      "H": {
+        "chart_id": "生きてこそ特別版_H",
+        "series": "PMP2",
+        "notes": 1040,
+        "level": 43,
+        "df": "6f1a17fb664d",
+        "file": "51_H.json"
+      },
+      "EX": {
+        "chart_id": "生きてこそ特別版_EX",
+        "series": "PMP2",
+        "notes": 1400,
+        "level": 48,
+        "df": "28ccdfe8a2ef",
+        "file": "51_EX.json"
+      }
+    }
+  },
+  "52": {
+    "genre": "フォールスメルヘン",
+    "title": "みずうみの記憶",
+    "charts": {
+      "N": {
+        "chart_id": "みずうみの記憶_N",
+        "series": "16",
+        "notes": 514,
+        "level": 29,
+        "df": "530a9b9b02ee",
+        "file": "52_N.json"
+      },
+      "H": {
+        "chart_id": "みずうみの記憶_H",
+        "series": "16",
+        "notes": 861,
+        "level": 36,
+        "df": "46aa3efcb61e",
+        "file": "52_H.json"
+      },
+      "EX": {
+        "chart_id": "みずうみの記憶_EX",
+        "series": "16",
+        "notes": 1216,
+        "level": 44,
+        "df": "cc52d1a0f9cf",
+        "file": "52_EX.json"
+      }
+    }
+  },
+  "53": {
+    "genre": "ジグREMIX",
+    "title": "Tir na n'Og (Europa GT Remix)",
+    "charts": {
+      "N": {
+        "chart_id": "Tir_na_nOg_Europa_GT_Remix_N",
+        "series": "16",
+        "notes": 447,
+        "level": 29,
+        "df": "5cd675dc7510",
+        "file": "53_N.json"
+      },
+      "H": {
+        "chart_id": "Tir_na_nOg_Europa_GT_Remix_H",
+        "series": "16",
+        "notes": 712,
+        "level": 35,
+        "df": "f5031ea80f31",
+        "file": "53_H.json"
+      },
+      "EX": {
+        "chart_id": "Tir_na_nOg_Europa_GT_Remix_EX",
+        "series": "16",
+        "notes": 1056,
+        "level": 44,
+        "df": "72b39f247b07",
+        "file": "53_EX.json"
+      }
+    }
+  },
+  "54": {
+    "genre": "エピックポエトリー",
+    "title": "Blind Justice ～Torn souls, Hurt Faiths ～",
+    "charts": {
+      "N": {
+        "chart_id": "Blind_Justice_Torn_souls_Hurt__N",
+        "series": "16",
+        "notes": 476,
+        "level": 29,
+        "df": "793ed2317de7",
+        "file": "54_N.json"
+      },
+      "H": {
+        "chart_id": "Blind_Justice_Torn_souls_Hurt__H",
+        "series": "16",
+        "notes": 982,
+        "level": 39,
+        "df": "22145c3b959e",
+        "file": "54_H.json"
+      },
+      "EX": {
+        "chart_id": "Blind_Justice_Torn_souls_Hurt__EX",
+        "series": "16",
+        "notes": 1216,
+        "level": 45,
+        "df": "07440a5304cd",
+        "file": "54_EX.json"
+      }
+    }
+  },
+  "56": {
+    "genre": "ヴィジュアル４",
+    "title": "Desire",
+    "charts": {
+      "N": {
+        "chart_id": "Desire_N",
+        "series": "16",
+        "notes": 369,
+        "level": 24,
+        "df": "a318202482c2",
+        "file": "56_N.json"
+      },
+      "H": {
+        "chart_id": "Desire_H",
+        "series": "16",
+        "notes": 738,
+        "level": 42,
+        "df": "a712f4bd7883",
+        "file": "56_H.json"
+      },
+      "EX": {
+        "chart_id": "Desire_EX",
+        "series": "16",
+        "notes": 1070,
+        "level": 46,
+        "df": "d24cd7893ce4",
+        "file": "56_EX.json"
+      }
+    }
+  },
+  "57": {
+    "genre": "ヴァイオリンプログレッシブ",
+    "title": "ポルターガイスト",
+    "charts": {
+      "N": {
+        "chart_id": "ポルターガイスト_N",
+        "series": "16",
+        "notes": 258,
+        "level": 25,
+        "df": "d21667c0ac3e",
+        "file": "57_N.json"
+      },
+      "H": {
+        "chart_id": "ポルターガイスト_H",
+        "series": "16",
+        "notes": 575,
+        "level": 39,
+        "df": "126a2754ba4f",
+        "file": "57_H.json"
+      },
+      "EX": {
+        "chart_id": "ポルターガイスト_EX",
+        "series": "16",
+        "notes": 1014,
+        "level": 47,
+        "df": "67a4d8e8e786",
+        "file": "57_EX.json"
+      }
+    }
+  },
+  "58": {
+    "genre": "エレゴスREMIX",
+    "title": "the keel (Nu-Style Gabba mix)",
+    "charts": {
+      "N": {
+        "chart_id": "the_keel_NuStyle_Gabba_mix_N",
+        "series": "16",
+        "notes": 454,
+        "level": 26,
+        "df": "9b8c76890c95",
+        "file": "58_N.json"
+      },
+      "H": {
+        "chart_id": "the_keel_NuStyle_Gabba_mix_H",
+        "series": "16",
+        "notes": 774,
+        "level": 36,
+        "df": "561bf01b6e76",
+        "file": "58_H.json"
+      },
+      "EX": {
+        "chart_id": "the_keel_NuStyle_Gabba_mix_EX",
+        "series": "16",
+        "notes": 1163,
+        "level": 44,
+        "df": "9bd10b65a539",
+        "file": "58_EX.json"
+      }
+    }
+  },
+  "59": {
+    "genre": "シューゲイザー",
+    "title": "chilblain",
+    "charts": {
+      "N": {
+        "chart_id": "chilblain_N",
+        "series": "16",
+        "notes": 450,
+        "level": 28,
+        "df": "d44a5f0c6bc6",
+        "file": "59_N.json"
+      },
+      "H": {
+        "chart_id": "chilblain_H",
+        "series": "16",
+        "notes": 910,
+        "level": 43,
+        "df": "d595c84f7fa3",
+        "file": "59_H.json"
+      },
+      "EX": {
+        "chart_id": "chilblain_EX",
+        "series": "16",
+        "notes": 1249,
+        "level": 47,
+        "df": "5067cb588b12",
+        "file": "59_EX.json"
+      }
+    }
+  },
+  "60": {
+    "genre": "ハイスピード幻想チューン",
+    "title": "SHION",
+    "charts": {
+      "N": {
+        "chart_id": "SHION_N",
+        "series": "19",
+        "notes": 479,
+        "level": 25,
+        "df": "bff562b007f9",
+        "file": "60_N.json"
+      },
+      "H": {
+        "chart_id": "SHION_H",
+        "series": "19",
+        "notes": 900,
+        "level": 39,
+        "df": "b5025086877f",
+        "file": "60_H.json"
+      },
+      "EX": {
+        "chart_id": "SHION_EX",
+        "series": "19",
+        "notes": 1215,
+        "level": 45,
+        "df": "1e66bdcc7f54",
+        "file": "60_EX.json"
+      }
+    }
+  },
+  "61": {
+    "genre": "プログレッシブ",
+    "title": "V",
+    "charts": {
+      "N": {
+        "chart_id": "V_N",
+        "series": "16",
+        "notes": 637,
+        "level": 30,
+        "df": "1e8cbb12bbbc",
+        "file": "61_N.json"
+      },
+      "H": {
+        "chart_id": "V_H",
+        "series": "16",
+        "notes": 1134,
+        "level": 43,
+        "df": "b216a784ce8b",
+        "file": "61_H.json"
+      },
+      "EX": {
+        "chart_id": "V_EX",
+        "series": "16",
+        "notes": 1456,
+        "level": 47,
+        "df": "4983ff6e8f45",
+        "file": "61_EX.json"
+      }
+    }
+  },
+  "64": {
+    "genre": "亜空間ジャズ",
+    "title": "Ergosphere",
+    "charts": {
+      "N": {
+        "chart_id": "Ergosphere_N",
+        "series": "16",
+        "notes": 455,
+        "level": 30,
+        "df": "ddb620ba4418",
+        "file": "64_N.json"
+      },
+      "H": {
+        "chart_id": "Ergosphere_H",
+        "series": "16",
+        "notes": 880,
+        "level": 42,
+        "df": "373d497811a3",
+        "file": "64_H.json"
+      },
+      "EX": {
+        "chart_id": "Ergosphere_EX",
+        "series": "16",
+        "notes": 1324,
+        "level": 48,
+        "df": "552c5c255bdf",
+        "file": "64_EX.json"
+      }
+    }
+  },
+  "66": {
+    "genre": "スパイREMIX",
+    "title": "SPICY PIECE (Ryu☆Remix)",
+    "charts": {
+      "N": {
+        "chart_id": "SPICY_PIECE_RyuRemix_N",
+        "series": "16",
+        "notes": 446,
+        "level": 29,
+        "df": "926fce2ac0be",
+        "file": "66_N.json"
+      },
+      "H": {
+        "chart_id": "SPICY_PIECE_RyuRemix_H",
+        "series": "16",
+        "notes": 754,
+        "level": 39,
+        "df": "7bde59cea89d",
+        "file": "66_H.json"
+      },
+      "EX": {
+        "chart_id": "SPICY_PIECE_RyuRemix_EX",
+        "series": "16",
+        "notes": 1005,
+        "level": 46,
+        "df": "d7145e8b1e63",
+        "file": "66_EX.json"
+      }
+    }
+  },
+  "67": {
+    "genre": "アジアンレイヴ",
+    "title": "HAGOROMO",
+    "charts": {
+      "N": {
+        "chart_id": "HAGOROMO_N",
+        "series": "16",
+        "notes": 441,
+        "level": 27,
+        "df": "8b9708846bb6",
+        "file": "67_N.json"
+      },
+      "H": {
+        "chart_id": "HAGOROMO_H",
+        "series": "16",
+        "notes": 808,
+        "level": 39,
+        "df": "fa0b971dbe4a",
+        "file": "67_H.json"
+      },
+      "EX": {
+        "chart_id": "HAGOROMO_EX",
+        "series": "16",
+        "notes": 1112,
+        "level": 44,
+        "df": "3630ee0bb0b3",
+        "file": "67_EX.json"
+      }
+    }
+  },
+  "68": {
+    "genre": "マキシマム",
+    "title": "Mighty Guy",
+    "charts": {
+      "N": {
+        "chart_id": "Mighty_Guy_N",
+        "series": "16",
+        "notes": 396,
+        "level": 27,
+        "df": "fb9d79920297",
+        "file": "68_N.json"
+      },
+      "H": {
+        "chart_id": "Mighty_Guy_H",
+        "series": "16",
+        "notes": 620,
+        "level": 38,
+        "df": "b6a2b8532be5",
+        "file": "68_H.json"
+      },
+      "EX": {
+        "chart_id": "Mighty_Guy_EX",
+        "series": "16",
+        "notes": 872,
+        "level": 44,
+        "df": "2eb8ed627c3d",
+        "file": "68_EX.json"
+      }
+    }
+  },
+  "69": {
+    "genre": "パーティートラック",
+    "title": "タンバリンビーツ",
+    "charts": {
+      "N": {
+        "chart_id": "タンバリンビーツ_N",
+        "series": "16",
+        "notes": 264,
+        "level": 19,
+        "df": "30fec91df0a2",
+        "file": "69_N.json"
+      },
+      "H": {
+        "chart_id": "タンバリンビーツ_H",
+        "series": "16",
+        "notes": 518,
+        "level": 31,
+        "df": "7dc0781dedd1",
+        "file": "69_H.json"
+      },
+      "EX": {
+        "chart_id": "タンバリンビーツ_EX",
+        "series": "16",
+        "notes": 852,
+        "level": 40,
+        "df": "86c67cf876c1",
+        "file": "69_EX.json"
+      }
+    }
+  },
+  "71": {
+    "genre": "ミニマルフュージョン",
+    "title": "天地創造（分子生物学的進化論）",
+    "charts": {
+      "N": {
+        "chart_id": "天地創造分子生物学的進化論_N",
+        "series": "16",
+        "notes": 302,
+        "level": 20,
+        "df": "3c020ced2d69",
+        "file": "71_N.json"
+      },
+      "H": {
+        "chart_id": "天地創造分子生物学的進化論_H",
+        "series": "16",
+        "notes": 611,
+        "level": 33,
+        "df": "5005ef3d265e",
+        "file": "71_H.json"
+      },
+      "EX": {
+        "chart_id": "天地創造分子生物学的進化論_EX",
+        "series": "16",
+        "notes": 845,
+        "level": 40,
+        "df": "6da61cc9a38b",
+        "file": "71_EX.json"
+      }
+    }
+  },
+  "72": {
+    "genre": "コスモロジカル",
+    "title": "UNBOUND MIND",
+    "charts": {
+      "N": {
+        "chart_id": "UNBOUND_MIND_N",
+        "series": "16",
+        "notes": 545,
+        "level": 30,
+        "df": "c932b7f98e3b",
+        "file": "72_N.json"
+      },
+      "H": {
+        "chart_id": "UNBOUND_MIND_H",
+        "series": "16",
+        "notes": 891,
+        "level": 38,
+        "df": "349c7af9595e",
+        "file": "72_H.json"
+      },
+      "EX": {
+        "chart_id": "UNBOUND_MIND_EX",
+        "series": "16",
+        "notes": 1269,
+        "level": 46,
+        "df": "2db97fdefcae",
+        "file": "72_EX.json"
+      }
+    }
+  },
+  "73": {
+    "genre": "彗星RAVE",
+    "title": "BI-BUN-SEKI-BUn",
+    "charts": {
+      "N": {
+        "chart_id": "BIBUNSEKIBUn_N",
+        "series": "16",
+        "notes": 622,
+        "level": 30,
+        "df": "dd5c5f485185",
+        "file": "73_N.json"
+      },
+      "H": {
+        "chart_id": "BIBUNSEKIBUn_H",
+        "series": "16",
+        "notes": 946,
+        "level": 36,
+        "df": "25c4094ae559",
+        "file": "73_H.json"
+      },
+      "EX": {
+        "chart_id": "BIBUNSEKIBUn_EX",
+        "series": "16",
+        "notes": 1302,
+        "level": 43,
+        "df": "f75de4f5a667",
+        "file": "73_EX.json"
+      }
+    }
+  },
+  "74": {
+    "genre": "アニメヒロイン",
+    "title": "魔法の扉(スペース＠マコのテーマ)",
+    "charts": {
+      "EX": {
+        "chart_id": "魔法の扉スペースマコのテーマ_EX",
+        "series": "5",
+        "notes": 778,
+        "level": 43,
+        "df": "5307e5898313",
+        "file": "74_EX.json"
+      }
+    }
+  },
+  "78": {
+    "genre": "PSGブレイクコア",
+    "title": "CHIP'N'RIDDIM",
+    "charts": {
+      "N": {
+        "chart_id": "CHIPNRIDDIM_N",
+        "series": "16",
+        "notes": 498,
+        "level": 28,
+        "df": "6a8181800eb5",
+        "file": "78_N.json"
+      },
+      "H": {
+        "chart_id": "CHIPNRIDDIM_H",
+        "series": "16",
+        "notes": 777,
+        "level": 41,
+        "df": "542d236c58ff",
+        "file": "78_H.json"
+      },
+      "EX": {
+        "chart_id": "CHIPNRIDDIM_EX",
+        "series": "16",
+        "notes": 1350,
+        "level": 48,
+        "df": "2ede1d3da67e",
+        "file": "78_EX.json"
+      }
+    }
+  },
+  "79": {
+    "genre": "スペースポップ",
+    "title": "μ9",
+    "charts": {
+      "N": {
+        "chart_id": "μ9_N",
+        "series": "PMP2",
+        "notes": 400,
+        "level": 29,
+        "df": "b8378df75691",
+        "file": "79_N.json"
+      },
+      "H": {
+        "chart_id": "μ9_H",
+        "series": "PMP2",
+        "notes": 849,
+        "level": 38,
+        "df": "74dd540f9dab",
+        "file": "79_H.json"
+      },
+      "EX": {
+        "chart_id": "μ9_EX",
+        "series": "PMP2",
+        "notes": 1287,
+        "level": 46,
+        "df": "c981cecf4120",
+        "file": "79_EX.json"
+      }
+    }
+  },
+  "80": {
+    "genre": "リトルロック",
+    "title": "Little Rock Overture",
+    "charts": {
+      "N": {
+        "chart_id": "Little_Rock_Overture_N",
+        "series": "16",
+        "notes": 412,
+        "level": 23,
+        "df": "f7d67c52bfc7",
+        "file": "80_N.json"
+      },
+      "H": {
+        "chart_id": "Little_Rock_Overture_H",
+        "series": "16",
+        "notes": 738,
+        "level": 33,
+        "df": "2d57b6dc1fda",
+        "file": "80_H.json"
+      },
+      "EX": {
+        "chart_id": "Little_Rock_Overture_EX",
+        "series": "16",
+        "notes": 1227,
+        "level": 43,
+        "df": "c15b83eda392",
+        "file": "80_EX.json"
+      }
+    }
+  },
+  "81": {
+    "genre": "グロッソラリア",
+    "title": "万物快楽理論",
+    "charts": {
+      "N": {
+        "chart_id": "万物快楽理論_N",
+        "series": "16",
+        "notes": 425,
+        "level": 24,
+        "df": "726526ae4903",
+        "file": "81_N.json"
+      },
+      "H": {
+        "chart_id": "万物快楽理論_H",
+        "series": "16",
+        "notes": 920,
+        "level": 41,
+        "df": "d02288a80ea6",
+        "file": "81_H.json"
+      },
+      "EX": {
+        "chart_id": "万物快楽理論_EX",
+        "series": "16",
+        "notes": 1470,
+        "level": 48,
+        "df": "07ad1b211fb8",
+        "file": "81_EX.json"
+      }
+    }
+  },
+  "83": {
+    "genre": "リナシタ",
+    "title": "uƏn",
+    "charts": {
+      "N": {
+        "chart_id": "uən_N",
+        "series": "PMP2",
+        "notes": 531,
+        "level": 31,
+        "df": "c5efe2682a37",
+        "file": "83_N.json"
+      },
+      "H": {
+        "chart_id": "uən_H",
+        "series": "PMP2",
+        "notes": 1000,
+        "level": 42,
+        "df": "c822b69b0e62",
+        "file": "83_H.json"
+      },
+      "EX": {
+        "chart_id": "uən_EX",
+        "series": "PMP2",
+        "notes": 1500,
+        "level": 49,
+        "df": "cf913086376f",
+        "file": "83_EX.json"
+      }
+    }
+  },
+  "84": {
+    "genre": "トイコンテンポラリー",
+    "title": "シュレーディンガーの猫",
+    "charts": {
+      "N": {
+        "chart_id": "シュレーディンガーの猫_N",
+        "series": "16",
+        "notes": 616,
+        "level": 32,
+        "df": "942c17f3ea94",
+        "file": "84_N.json"
+      },
+      "H": {
+        "chart_id": "シュレーディンガーの猫_H",
+        "series": "16",
+        "notes": 1238,
+        "level": 45,
+        "df": "c837510ce710",
+        "file": "84_H.json"
+      },
+      "EX": {
+        "chart_id": "シュレーディンガーの猫_EX",
+        "series": "16",
+        "notes": 1748,
+        "level": 50,
+        "df": "c498f3d30eab",
+        "file": "84_EX.json"
+      }
+    }
+  },
+  "85": {
+    "genre": "アフターパーティー",
+    "title": "Have a good dream.",
+    "charts": {
+      "N": {
+        "chart_id": "Have_a_good_dream_N",
+        "series": "16",
+        "notes": 432,
+        "level": 27,
+        "df": "2460e1789d6a",
+        "file": "85_N.json"
+      },
+      "H": {
+        "chart_id": "Have_a_good_dream_H",
+        "series": "16",
+        "notes": 646,
+        "level": 32,
+        "df": "b3d79bc175ff",
+        "file": "85_H.json"
+      },
+      "EX": {
+        "chart_id": "Have_a_good_dream_EX",
+        "series": "16",
+        "notes": 849,
+        "level": 38,
+        "df": "aace39ebb4a4",
+        "file": "85_EX.json"
+      }
+    }
+  },
+  "86": {
+    "genre": "デジロック",
+    "title": "ROSE～恋人よ、薔薇色に染まれ",
+    "charts": {
+      "H": {
+        "chart_id": "ROSE恋人よ薔薇色に染まれ_H",
+        "series": "2",
+        "notes": 497,
+        "level": 31,
+        "df": "792473802ae6",
+        "file": "86_H.json"
+      },
+      "EX": {
+        "chart_id": "ROSE恋人よ薔薇色に染まれ_EX",
+        "series": "2",
+        "notes": 677,
+        "level": 38,
+        "df": "299fcab05992",
+        "file": "86_EX.json"
+      }
+    }
+  },
+  "87": {
+    "genre": "メタリックサーガ",
+    "title": "OVER THE LIMIT!",
+    "charts": {
+      "N": {
+        "chart_id": "OVER_THE_LIMIT_N",
+        "series": "19",
+        "notes": 250,
+        "level": 22,
+        "df": "9303a14d40cd",
+        "file": "87_N.json"
+      },
+      "H": {
+        "chart_id": "OVER_THE_LIMIT_H",
+        "series": "19",
+        "notes": 628,
+        "level": 36,
+        "df": "1ea1682c6ed4",
+        "file": "87_H.json"
+      },
+      "EX": {
+        "chart_id": "OVER_THE_LIMIT_EX",
+        "series": "19",
+        "notes": 1007,
+        "level": 45,
+        "df": "2e1d99623bd6",
+        "file": "87_EX.json"
+      }
+    }
+  },
+  "102": {
+    "genre": "ビート4ディービー",
+    "title": "無限軌道ゲームミックス",
+    "charts": {
+      "N": {
+        "chart_id": "無限軌道ゲームミックス_N",
+        "series": "16",
+        "notes": 485,
+        "level": 26,
+        "df": "b457dd316603",
+        "file": "102_N.json"
+      },
+      "H": {
+        "chart_id": "無限軌道ゲームミックス_H",
+        "series": "16",
+        "notes": 924,
+        "level": 36,
+        "df": "8f2232e53083",
+        "file": "102_H.json"
+      },
+      "EX": {
+        "chart_id": "無限軌道ゲームミックス_EX",
+        "series": "16",
+        "notes": 1141,
+        "level": 41,
+        "df": "38441122f109",
+        "file": "102_EX.json"
+      }
+    }
+  },
+  "103": {
+    "genre": "ヒップロックREMIX",
+    "title": "大見解の新見解",
+    "charts": {
+      "N": {
+        "chart_id": "大見解の新見解_N",
+        "series": "16",
+        "notes": 581,
+        "level": 29,
+        "df": "2656e95b0c98",
+        "file": "103_N.json"
+      },
+      "H": {
+        "chart_id": "大見解の新見解_H",
+        "series": "16",
+        "notes": 1013,
+        "level": 41,
+        "df": "1e6c12b5f7df",
+        "file": "103_H.json"
+      },
+      "EX": {
+        "chart_id": "大見解の新見解_EX",
+        "series": "16",
+        "notes": 1111,
+        "level": 44,
+        "df": "02ba65ab3d7f",
+        "file": "103_EX.json"
+      }
+    }
+  },
+  "104": {
+    "genre": "トランスユーロREMIX",
+    "title": "Foundation of You (DJ Command mix)",
+    "charts": {
+      "N": {
+        "chart_id": "Foundation_of_You_DJ_Command_m_N",
+        "series": "18",
+        "notes": 380,
+        "level": 26,
+        "df": "77131b42863c",
+        "file": "104_N.json"
+      },
+      "H": {
+        "chart_id": "Foundation_of_You_DJ_Command_m_H",
+        "series": "18",
+        "notes": 716,
+        "level": 37,
+        "df": "138ae9732b76",
+        "file": "104_H.json"
+      },
+      "EX": {
+        "chart_id": "Foundation_of_You_DJ_Command_m_EX",
+        "series": "18",
+        "notes": 1088,
+        "level": 44,
+        "df": "1616d37a9022",
+        "file": "104_EX.json"
+      }
+    }
+  },
+  "105": {
+    "genre": "ハイパードラマティック",
+    "title": "薔薇は永遠に美しく",
+    "charts": {
+      "N": {
+        "chart_id": "薔薇は永遠に美しく_N",
+        "series": "19",
+        "notes": 335,
+        "level": 23,
+        "df": "d46266138576",
+        "file": "105_N.json"
+      },
+      "H": {
+        "chart_id": "薔薇は永遠に美しく_H",
+        "series": "19",
+        "notes": 863,
+        "level": 41,
+        "df": "99ed178b7933",
+        "file": "105_H.json"
+      },
+      "EX": {
+        "chart_id": "薔薇は永遠に美しく_EX",
+        "series": "19",
+        "notes": 1074,
+        "level": 47,
+        "df": "25592db26e02",
+        "file": "105_EX.json"
+      }
+    }
+  },
+  "106": {
+    "genre": "Ａ．Ｉ．ダークネス",
+    "title": "DOES NOT COMPUTE",
+    "charts": {
+      "N": {
+        "chart_id": "DOES_NOT_COMPUTE_N",
+        "series": "20",
+        "notes": 513,
+        "level": 26,
+        "df": "7481850d15df",
+        "file": "106_N.json"
+      },
+      "H": {
+        "chart_id": "DOES_NOT_COMPUTE_H",
+        "series": "20",
+        "notes": 975,
+        "level": 39,
+        "df": "3696849bc115",
+        "file": "106_H.json"
+      },
+      "EX": {
+        "chart_id": "DOES_NOT_COMPUTE_EX",
+        "series": "20",
+        "notes": 1286,
+        "level": 47,
+        "df": "0962999d5d6b",
+        "file": "106_EX.json"
+      }
+    }
+  },
+  "115": {
+    "genre": "ＮＵスタイルロカビリー",
+    "title": "Electronic or Treat!",
+    "charts": {
+      "N": {
+        "chart_id": "Electronic_or_Treat_N",
+        "series": "18",
+        "notes": 388,
+        "level": 26,
+        "df": "bcc31591d856",
+        "file": "115_N.json"
+      },
+      "H": {
+        "chart_id": "Electronic_or_Treat_H",
+        "series": "18",
+        "notes": 746,
+        "level": 36,
+        "df": "cc0b693db2ee",
+        "file": "115_H.json"
+      },
+      "EX": {
+        "chart_id": "Electronic_or_Treat_EX",
+        "series": "18",
+        "notes": 1043,
+        "level": 43,
+        "df": "11b9b1a26c5a",
+        "file": "115_EX.json"
+      }
+    }
+  },
+  "119": {
+    "genre": "おしゃまスウィング",
+    "title": "なまいきプリンセス",
+    "charts": {
+      "N": {
+        "chart_id": "なまいきプリンセス_N",
+        "series": "19",
+        "notes": 510,
+        "level": 26,
+        "df": "c14fab743801",
+        "file": "119_N.json"
+      },
+      "H": {
+        "chart_id": "なまいきプリンセス_H",
+        "series": "19",
+        "notes": 848,
+        "level": 37,
+        "df": "731ed406b80e",
+        "file": "119_H.json"
+      },
+      "EX": {
+        "chart_id": "なまいきプリンセス_EX",
+        "series": "19",
+        "notes": 1483,
+        "level": 47,
+        "df": "42c4aea7812f",
+        "file": "119_EX.json"
+      }
+    }
+  },
+  "120": {
+    "genre": "フォークロック",
+    "title": "面影橋",
+    "charts": {
+      "N": {
+        "chart_id": "面影橋_N",
+        "series": "19",
+        "notes": 390,
+        "level": 24,
+        "df": "235d9c9999c6",
+        "file": "120_N.json"
+      },
+      "H": {
+        "chart_id": "面影橋_H",
+        "series": "19",
+        "notes": 720,
+        "level": 36,
+        "df": "d03735152a12",
+        "file": "120_H.json"
+      },
+      "EX": {
+        "chart_id": "面影橋_EX",
+        "series": "19",
+        "notes": 1052,
+        "level": 44,
+        "df": "755ba6b5605e",
+        "file": "120_EX.json"
+      }
+    }
+  },
+  "121": {
+    "genre": "エモクトロ",
+    "title": "少年リップルズ",
+    "charts": {
+      "N": {
+        "chart_id": "少年リップルズ_N",
+        "series": "19",
+        "notes": 441,
+        "level": 28,
+        "df": "8a2f5b199240",
+        "file": "121_N.json"
+      },
+      "H": {
+        "chart_id": "少年リップルズ_H",
+        "series": "19",
+        "notes": 797,
+        "level": 37,
+        "df": "267f0d4771ca",
+        "file": "121_H.json"
+      },
+      "EX": {
+        "chart_id": "少年リップルズ_EX",
+        "series": "19",
+        "notes": 1164,
+        "level": 45,
+        "df": "1644365789f0",
+        "file": "121_EX.json"
+      }
+    }
+  },
+  "126": {
+    "genre": "フォークトロニカ",
+    "title": "リンゴロジック",
+    "charts": {
+      "N": {
+        "chart_id": "リンゴロジック_N",
+        "series": "17",
+        "notes": 315,
+        "level": 21,
+        "df": "1d43fa9b7bc2",
+        "file": "126_N.json"
+      },
+      "H": {
+        "chart_id": "リンゴロジック_H",
+        "series": "17",
+        "notes": 606,
+        "level": 32,
+        "df": "46c856122d78",
+        "file": "126_H.json"
+      },
+      "EX": {
+        "chart_id": "リンゴロジック_EX",
+        "series": "17",
+        "notes": 838,
+        "level": 40,
+        "df": "a5515930e34f",
+        "file": "126_EX.json"
+      }
+    }
+  },
+  "136": {
+    "genre": "胸キュン☆マレット",
+    "title": "キセキはじまり☆",
+    "charts": {
+      "N": {
+        "chart_id": "キセキはじまり_N",
+        "series": "19",
+        "notes": 415,
+        "level": 29,
+        "df": "0ef758ba9a19",
+        "file": "136_N.json"
+      },
+      "H": {
+        "chart_id": "キセキはじまり_H",
+        "series": "19",
+        "notes": 732,
+        "level": 34,
+        "df": "f5411b9163f9",
+        "file": "136_H.json"
+      },
+      "EX": {
+        "chart_id": "キセキはじまり_EX",
+        "series": "19",
+        "notes": 1015,
+        "level": 43,
+        "df": "fe6b234130f1",
+        "file": "136_EX.json"
+      }
+    }
+  },
+  "137": {
+    "genre": "ゆるポップ",
+    "title": "あつまれ!ビーくんソング",
+    "charts": {
+      "N": {
+        "chart_id": "あつまれビーくんソング_N",
+        "series": "14",
+        "notes": 449,
+        "level": 27,
+        "df": "394d06c53e85",
+        "file": "137_N.json"
+      },
+      "H": {
+        "chart_id": "あつまれビーくんソング_H",
+        "series": "14",
+        "notes": 657,
+        "level": 34,
+        "df": "60b6ddad2c19",
+        "file": "137_H.json"
+      },
+      "EX": {
+        "chart_id": "あつまれビーくんソング_EX",
+        "series": "14",
+        "notes": 892,
+        "level": 40,
+        "df": "88d6d118a516",
+        "file": "137_EX.json"
+      }
+    }
+  },
+  "145": {
+    "genre": "メタルフロウ",
+    "title": "CURUS-M(ditty)",
+    "charts": {
+      "N": {
+        "chart_id": "CURUSMditty_N",
+        "series": "17",
+        "notes": 543,
+        "level": 30,
+        "df": "d09c31c1aa6b",
+        "file": "145_N.json"
+      },
+      "H": {
+        "chart_id": "CURUSMditty_H",
+        "series": "17",
+        "notes": 804,
+        "level": 38,
+        "df": "ad44cf999df4",
+        "file": "145_H.json"
+      },
+      "EX": {
+        "chart_id": "CURUSMditty_EX",
+        "series": "17",
+        "notes": 1131,
+        "level": 44,
+        "df": "f65f2251d9ae",
+        "file": "145_EX.json"
+      }
+    }
+  },
+  "146": {
+    "genre": "ネバーデッド",
+    "title": "Pharaoh★Love",
+    "charts": {
+      "N": {
+        "chart_id": "PharaohLove_N",
+        "series": "PMP2",
+        "notes": 353,
+        "level": 26,
+        "df": "27f6aea26890",
+        "file": "146_N.json"
+      },
+      "H": {
+        "chart_id": "PharaohLove_H",
+        "series": "PMP2",
+        "notes": 608,
+        "level": 35,
+        "df": "3699a8265433",
+        "file": "146_H.json"
+      },
+      "EX": {
+        "chart_id": "PharaohLove_EX",
+        "series": "PMP2",
+        "notes": 922,
+        "level": 41,
+        "df": "daa5af97be7a",
+        "file": "146_EX.json"
+      }
+    }
+  }
+}
