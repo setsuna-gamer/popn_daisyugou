@@ -57,6 +57,23 @@ python -u tools/proto_stage3.py path/to/ps2/POPN14/Image.iso path/to/ps2/POPN13/
 - 出力 ISO は約 12GB（全作品入り）。`build/` の空き容量に注意。
 - PCSX2 起動: `pcsx2-qt.exe -fastboot -- <iso>`。キー割り当て: Start = Enter、Select = Backspace、赤 = C、緑左右 = X / V、青左右 = D / F、黄左右 = S / G。
 
+### HostFS 出力（ISO を作らず、フォルダから起動する）
+
+上のコマンドの第 3 引数をフォルダ（例: `build/popn14_hostfs`）にして `--hostfs` を付けます。ほかの引数は同じです。`--hostfs` を付けなければ従来どおり ISO を出力します。
+
+- 出力: `popn14.elf`（パッチ済み ELF）、`MODULES/`、`ICON/`、`IMAGE.DAT`、`SDP.DAT`、`SD/NNNN.{bank,chart,bgm,bin}`（SD.DAT の中身を 1 ファイルずつ、約 3,000 個）、`hostfs_files.tsv`（一覧と曲のジャンル名）。全作品で約 11GB。
+- 再ビルドは中身が変わったファイルだけ書き換え、前回の一覧にあって今回ないファイルは消します。
+- SD ファイルは、元のセクタ数（2048 バイト単位）以下の大きさなら 1 つだけ差し替えられます（足りない分は 0）。大きくする場合は再ビルドが必要です（読み込む長さは ELF 内の表で決まる）。曲の増減で番号がずれます。
+- **PCSX2 の設定**: 設定の Emulation にある「Enable Host Filesystem」を ON（`PCSX2.ini` の `[EmuCore] HostFs = true`）。128MB モード（`[EmuCore/CPU] ExtraMemory = true`）も ISO と同じく必要です。
+- **起動**: ディスクを指定せず ELF を起動します（GUI では「Start File」で `popn14.elf` を選ぶ）。`host:` のルートは ELF のあるフォルダです。
+
+```powershell
+& pcsx2-qt.exe -elf path/to/popn_daisyugou\build\popn14_hostfs\popn14.elf
+```
+
+- ELF 起動では PCSX2 が別のゲーム（シリアル `popn14`）とみなすので、ISO に付けたゲーム別設定（パッチ・画面比率など）は引き継がれません。メモリーカードは共通で、保存先フォルダも ISO 版と同じです。
+- 不具合の調査: PCSX2 のログ（EE コンソール）に `hostfs:` で始まる行が出ます（起動時の件数、開けない・読めないファイル）。
+
 ## 5. ファイル構成（tools/）
 
 | ファイル | 役割 |
@@ -87,6 +104,7 @@ python -u tools/proto_stage3.py path/to/ps2/POPN14/Image.iso path/to/ps2/POPN13/
 | popn_disney.py / songs_disney.py | pop'n music ディズニーチューンズ（PS1、`--isodisney`、全 14 曲・DP01 譜面・キープポップ君始点通常ノーツ化・公式バナー・専用背景） |
 | ps1snd.py / xa.py / tim.py / pak.py / ps1lz.py | PS1 サウンド・CD-XA・TIM・POPDATA.PAK 展開 |
 | iso.py | ISO / BIN（2352 バイトセクタ）読み込み |
+| hostfs.py | `--hostfs` 出力。仮想ディスク（MIPS コード、libcdvd の 4 関数を差し替えて `host:` のファイルを読む）とフォルダ書き出し（REPORT 10） |
 | comments_old.py | 8・7・BH の曲コメント |
 | modmenu.py | ハイスピード 0.1 刻み、自動ハイスピード、mod メニュー（2+4+6+8）、キャラセレクト緑ボタンバージョン切替、FAST/SLOW、判定調整 4ms 等（REPORT 4.26） |
 | songs11.py / songs12.py / songs13.py | 11〜13 の曲振り分け |
@@ -112,7 +130,7 @@ python -u tools/proto_stage3.py path/to/ps2/POPN14/Image.iso path/to/ps2/POPN13/
 2. 5 の一部曲の別アレンジ HYPER/EX の取り込み検討。
 3. キー音が一部見つからない曲（11 の 1 曲、10・11 の重複 1 曲、8 の 5 曲）の調査。
 4. 6 のアーティスト名のゲーム内画像（#579〜）対応（現在は RemyWiki 表記テキストを描画）。
-5. PCSX2 の HostFS（`host:`）起動用の出力: 調査済み・未実装（REPORT 10。ファイル分割の方式などは確認待ち）。
+5. HostFS 出力（`--hostfs`、`build/popn14_hostfs/`）の PCSX2 実機確認（起動・選曲・プレイ・読み込み速度・セーブ）。実装と PC 上の照合は済み（REPORT 10.6）。
 
 ## 8. 注意点・はまりどころ
 
