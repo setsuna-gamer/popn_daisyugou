@@ -112,6 +112,7 @@ python -u tools/proto_stage3.py path/to/ps2/POPN14/Image.iso path/to/ps2/POPN13/
 2. 5 の一部曲の別アレンジ HYPER/EX の取り込み検討。
 3. キー音が一部見つからない曲（11 の 1 曲、10・11 の重複 1 曲、8 の 5 曲）の調査。
 4. 6 のアーティスト名のゲーム内画像（#579〜）対応（現在は RemyWiki 表記テキストを描画）。
+5. PCSX2 の HostFS（`host:`）起動用の出力: 調査済み・未実装（REPORT 10。ファイル分割の方式などは確認待ち）。
 
 ## 8. 注意点・はまりどころ
 

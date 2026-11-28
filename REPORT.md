@@ -1140,3 +1140,44 @@ EVER POP（5）、TECHNO KAYO（5）、LIGHT FUSION（5）、MODERNISM（5）、
 - PS1: 1〜5 の譜面フィールドの意味、曲テーブル各フィールドの意味（位置と件数は確定済み）、圧縮の bit31 方式（6 章参照）。
 - EE メモリの余裕（BSS 込みで約 28 MB 使用）。拡張曲 DB 数百 KB は確保できる見込みですが、未検証です。
 - 配布形態: megamix と同じく、**ユーザーが自分の ISO から生成する方式**（データを同梱しない）を前提にしています。
+
+## 10. HostFS（`host:`）起動方式の調査（2026-11-28、未実装）
+
+目的: ISO を作らず、PCSX2 の HostFS でホスト側フォルダのファイルを読んで起動する出力を追加する。以下はソースと ELF の静的解析の結果で、**PCSX2 上の動作は未確認**です。
+
+### 10.1 empress-megamix の実装（commit `62c8744b2ff0`、MIT）
+- HostFs 版は `megamix.py <ISO> <出力先> --target host` で作り、PCSX2 の HostFs を有効にして出力の `MEGAMIX.ELF`（ランチャー）を起動する（`docs/guide-ja.md`）。`host:` = そのフォルダ。
+- ランチャー（`tools/offdisc/launcher/main.c`、PS2SDK の C）がゲーム ELF を読み込み、メモリ上でパッチしてから `SifIopReset("")` → `ExecPS2`。
+- 仮想ディスク（`tools/offdisc/vdisc.c`）: ゲーム側の LBA はそのままにして、libcdvd の呼び出し（`sceCdRead` / `Sync` / `DiskReady` / `Seek` / `GetError` / `St*`）の `jal` を差し替える。区間表 `{lba, sectors, size, path}` でホスト上のファイルに対応させ、ゲーム自身の `sceOpen` / `sceLseek` / `sceRead` / `sceClose` で読む。区間のないセクタは 0。ファイル記述子は 4 個の LRU キャッシュ、セマフォで直列化。
+- 起動時に読む IOPRP と IRX のパスは `cdrom0:` から `host:` へ向け直す（`build_vdisc.py` の `S` 行）。
+- 追加の常駐コードは、ヒープ開始位置をずらして BSS 直後に確保した領域に置く。パッチは元の値を確認してから書き換える。
+
+### 10.2 PCSX2 の HostFS の仕様（`pcsx2/IopBios.cpp`・`VMManager.cpp`、master `c8e5f5692753` で確認）
+- ELF を起動した場合（`-elf <path>`、または GUI で ELF を開く）、`host:` のルートは **ELF のあるフォルダ**。ディスク起動時は ISO のあるフォルダ。
+- ルートの外は開けない。起動 ELF 以外を開くには設定 `[EmuCore] HostFs = true`（Enable Host Filesystem）が必要。
+- ELF 起動はディスクなしでも可（高速起動になる）。シリアルは ELF のファイル名、CRC は ELF の内容なので、**ISO 用のゲーム別設定は引き継がれない**。
+- `lseek` は 32 ビットなので、**1 ファイルは 2GB 未満にする必要がある**。
+
+### 10.3 pop'n 14 の ELF の読み込み経路（逆アセンブルで確認）
+- ディスク上のデータは、すべて関数 `0x134df0`（キューに積む）→ 読み込みスレッド `0x135200` を通る。LBA は ELF 内のファイル表 **VA `0x21a830`（ファイル位置 `0x11a8b0`）、15 件 × 32 バイト**（SYSTEM.CNF、MODULES 7 件、ELF、ICON 2 件、SDALLD、IMAGE、SDP、SD）の開始 LBA + 各 DAT のセクタ表の値。4 節などで書いた `0x11a990` はこの表の 8 件目です。
+- ゲームから呼ばれる libcdvd はこれだけです。ストリーム読み込み（`sceCdSt*`）は使わず、IOP 側の `SDDRVIOP.IRX` は `cdvdman` を import しません（ディスクを読まない）。
+
+| 関数 | VA | 呼び出し元（`jal`） |
+|---|---|---|
+| sceCdRead | 0x11a7f0 | 0x1352d4 |
+| sceCdSync | 0x119db8 | 0x135308、0x135320 |
+| sceCdDiskReady | 0x11a5d0 | 0x135258 |
+| sceCdGetError | 0x11a9d0 | 0x135178（完了コールバック内） |
+| sceCdInit | 0x11a0d0 | 0x1423f8、0x142458（起動時） |
+| sceCdMmode | 0x11aa68 | 0x142460 |
+| sceCdCallback | 0x1192a0 | 0x135770（完了コールバック `0x135130` を登録） |
+
+- 読み込みの流れ: スレッドが `DiskReady() == 2` を確認 → `sceCdRead` → キューの状態を 2 にする → `sceCdSync(1)` で完了待ち。コールバック `0x135130(1)` が `GetError() == 0` なら状態を 3（完了）にする。**フックする場合は、状態 2 が書かれた後（`Sync` の中）でコールバックを呼ぶ必要があります。**
+- 起動処理 `0x1423e0`: `sceCdInit(0)` → IOP 再起動（`cdrom0:\MODULES\IOPRP310.IMG;1`、文字列 VA `0x2287d0`）→ `sceCdInit(0)` → `sceCdMmode(2)` → IRX 6 個（`0x2287f0`〜）。
+- Sony の fileio 関数は ELF にそろって残っています（ほぼ未使用）: `sceOpen` 0x110bb0、`sceClose` 0x110e40、`sceLseek` 0x110fb8、`sceRead` 0x1111f8、`sceFsReset` 0x110948（IOP 再起動後に呼ばれる）。
+
+### 10.4 適用方法の案
+- empress のランチャーは作らず、`proto_stage3.py` が出力する ELF に直接パッチする（EE 用の C コンパイラが不要。拡張セグメントに MIPS コードを置く仕組みは既にある）。
+- フック: `0x1352d4`（read）、`0x135308`・`0x135320`（sync → コールバック呼び出し）、`0x135258`（常に 2）、`0x135178`（エラー値）。
+- 起動時: モジュールのパス 7 件を `host:` に書き換え、ディスクなしで起動できるよう `sceCdInit` は `SCECdINoD`(1) にする。
+- データ: 現在の全部入りビルドは SD.DAT が約 11GB（実データ約 9.7GB、3,024 ファイル）、IMAGE.DAT 0.70GB、SDP.DAT 0.62GB。SDALLD.DAT（中身はゼロ）は出力しない。分け方（2GB 未満のまとめファイル / 曲ごとの個別ファイル）は未決定。
