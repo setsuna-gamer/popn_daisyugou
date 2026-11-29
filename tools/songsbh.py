@@ -11,7 +11,7 @@ TITLE = {0: 'I REALLY WANT TO HURT YOU', 1: 'I REALLY WANT TO HURT YOU ～僕ら
          3: "FUNKY TOWN '75", 4: 'LOVE FIRE', 5: '(fly higher than) the stars',
          6: 'fly higher (than the stars) 2 STEP mix', 7: 'ROSE ～恋人よ、薔薇色に染まれ～', 8: 'WHITE BIRDS',
          9: 'GIVE ME YOUR PAIN', 10: 'Miracle Moon（お月さまが中継局）',
-         11: 'Miracle Moon ～L.E.D.LIGHT STYLE MIX～', 12: '激しくてLoneliness', 13: 'Woneijatheizau',
+         11: 'Miracle Moon ～L.E.D.LIGHT STYLE MIX～', 12: '激しくてLoneliness', 13: '和你一起走',
          14: 'penguin', 15: '透明なマニキュア', 16: '透明なマニキュア moonlit mix', 17: 'Over The Rainbow',
          18: 'Cry Out', 19: 'Cry Out (Superior Mix)', 20: 'birds', 21: '君を壊したい', 22: 'ostin-art',
          23: '妖怪Ｚの唄', 24: 'ヤバイオンナ', 25: 'Concertare', 26: '西新宿清掃曲', 27: 'power plant',

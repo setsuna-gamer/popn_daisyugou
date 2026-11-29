@@ -1,6 +1,6 @@
 # AGENTS.md — pop'n music 家庭用 全曲統合（pop'n 14 ベース）引き継ぎ書
 
-最終更新: 2026-11-27
+最終更新: 2026-11-29
 
 このファイルは、後から作業するエージェント向けの手引きです。技術的な詳細（各作品のデータ形式、アドレス、解析の経緯）は [REPORT.md](REPORT.md) にあります。まずこのファイル、次に REPORT.md の該当節を読んでください。
 
@@ -28,13 +28,16 @@ PS2 版 pop'n music 14 FEVER!（SLPM-66742）の ISO を Python スクリプト�
 9. **キャラクター・キャラクターセレクト**:
    - **同名・同衣装の重複キャラは新しいバージョンを採用**（別衣装は別キャラ扱い）。
    - **ネームプレートは全作品ともゲーム内公式画像を優先**使用（未収録分のみ自動描画）。
-   - 緑ボタンのバージョン絞り込みは収録作品ではなく **そのキャラが初めて登場したバージョン** にする。
+   - 緑ボタンのバージョン絞り込みは収録作品ではなく **その衣装が初めて登場したバージョン** にする（同名でも衣装ごとに所属。`charver.py`）。**CS 曲が初出の衣装は番号ではなく「CS」の枠**（`charver.is_cs`。例: ななこそらまめ）。
+   - **黄ボタンで同名キャラの別衣装へ**: 左 = 古い作品、右 = 新しい作品。**版権曲の衣装は同名でも別枠**（つながない）。
+   - 各バージョンの並びは **その作品のキャラセレクトの並び順**。先頭は通常のミミ・ニャミ（版権衣装は除く）。
+   - 7・8・PS1 の顔アイコンは丸いバッジではなく **キャラセレクトの 32×32 / 48×48 のアイコン** を使う。
    - **シリーズごとのミミ・ニャミ** をすべて選択可能にし、**ランダム（`?`）の右からミミ・ニャミで始まる並び順**にする（13〜7・BH（1〜4 衣装）・PMP1・PMP2・PS1 5 ニャミ・6 ミミ）。
    - **デフォルトカラーは全キャラ 1P カラー**にする（`_canon_grid_ids`）。
-   - **15 以降のバージョンアイコンは各作品のタイトルロゴ**（`categoryimage/cropped/native/15.png`〜`20.png`）をシート 6 Page 2 経由で表示する。
+   - **15 以降のバージョンアイコンは各作品のタイトルロゴ**（カテゴリ画像ではない。`categories.version_logo`: `categoryimage/logo/<n>.png` 優先、無ければ Web）をシート 6 の既存ページの空きに置いて表示する（ページを足すと VRAM で立ち絵に上書きされる）。
 10. **MOD メニュー・プレイ機能（`modmenu.py`）**:
     - デフォルトは **キービーム 100%・レーン明度 100%・タイミング調整 0**。
-    - `SUDDEN+`（`-270..+90`、プレイ中 SELECT 着脱）、`LIFT`（`-200..0`、ボム位置連動）、`ROOF`（`0..400`）、`FAST/SLOW`（各レーン判定文字上・同フェード）、`プログレッシブ表示`、自動ハイスピード（MAX/MIN/最長 BPM 選択＋純正風フォント `HI-SPEED x` 表示）、クイックリトライ（`1/3/5/7/9` + `2/4/6/8` 中断、ON/OFF 可能）、フリーモード COOL 判定記憶、mod メニュー操作中の選曲画面入力遮断。
+    - `SUDDEN+`（`-270..+90`、プレイ中 SELECT 着脱）、`LIFT`（`-200..0`、ボム位置連動）、`ROOF`（`0..400`、曲名の帯の下 y=30 から）、1 曲ごとのオートセーブ（既定 OFF、ゲームのオートセーブ ON 時のみ、リザルト画面の裏で保存画面なし）、リザルトに FAST / SLOW の回数、`FAST/SLOW`（各レーン判定文字上・同フェード）、`プログレッシブ表示`、自動ハイスピード（MAX/MIN/最長 BPM 選択＋純正風フォント `HI-SPEED x` 表示）、クイックリトライ（`1/3/5/7/9` + `2/4/6/8` 中断、ON/OFF 可能）、フリーモード COOL 判定記憶、mod メニュー操作中の選曲画面入力遮断。
 11. **配布対応（ローカル優先＋Web/自動生成フォールバック）**:
     - カテゴリアイコンはローカル `categoryimage/cropped/native/*.png` 優先、未配置時は Web ロゴ取得（8〜13・15〜20・BEMANI）または自動生成（1〜7・CS）。
     - バナーはローカル `assets/banners*` 優先、未配置時は `remybanners.py` で RemyWiki / 公式 HP から取得（4 以前および低解像度な PMP1/PMP2 の高解像度化）。
@@ -48,8 +51,9 @@ PS2 版 pop'n music 14 FEVER!（SLPM-66742）の ISO を Python スクリプト�
 全作品（14〜1 + BEST HITS! + PMP1 + PMP2 + DLC）フルビルド:
 
 ```powershell
-cd path/to/popn_daisyugou
-python -u tools/proto_stage3.py path/to/ps2/POPN14/Image.iso path/to/ps2/POPN13/Image.iso build/popn14_mod.iso --iso12 path/to/ps2/POPN12/Image.iso --isopmp2 path/to/psp/ISO/ULJM-05959.ISO --dlcpmp2 path/to/psp/GAME/ULJM05959 --isopmp path/to/psp/ISO/ULJM-05605.ISO --iso11 path/to/ps2/POPN11/popn11.iso --iso10 path/to/ps2/POPN10/Image.iso --iso9 path/to/ps2/POPN9/popn9.iso --iso8 path/to/ps2/POPN8/Image.iso --iso7 path/to/ps2/POPN7/Image.iso --isobh path/to/ps2/POPN_BESTHITS/Image.bin --iso6 path/to/ps1/POPN6/POPNMUSIC6.BIN --iso5 path/to/ps1/POPN5/SLPM_86937.BIN --iso4 path/to/ps1/POPN4/POPNMUSIC4_APPEND.BIN --iso3 path/to/ps1/POPN3/Image.bin --iso2 path/to/ps1/POPN2/Image.bin --iso1 path/to/ps1/POPN1/POPNMUSIC.BIN --isoanim path/to/ps1/POPNMUSIC_ANIM/POPNMUSIC_ANIM.BIN --isodisney path/to/ps1/POPN_DISNEY_TUNES/POPN_DISNEY_TUNES.BIN > build/log_mod.txt 2>&1
+# リポジトリのルートで実行。ディスクイメージの置き場所に合わせて書き換える
+$PS2 = 'path/to/ps2'; $PS1 = 'path/to/ps1'; $PSP = 'path/to/psp'
+python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso build/popn14_mod.iso --iso12 $PS2/POPN12/Image.iso --isopmp2 $PSP/ISO/ULJM-05959.ISO --dlcpmp2 $PSP/GAME/ULJM05959 --isopmp $PSP/ISO/ULJM-05605.ISO --iso11 $PS2/POPN11/popn11.iso --iso10 $PS2/POPN10/Image.iso --iso9 $PS2/POPN9/popn9.iso --iso8 $PS2/POPN8/Image.iso --iso7 $PS2/POPN7/Image.iso --isobh $PS2/POPN_BESTHITS/Image.bin --iso6 $PS1/POPN6/POPNMUSIC6.BIN --iso5 $PS1/POPN5/SLPM_86937.BIN --iso4 $PS1/POPN4/POPNMUSIC4_APPEND.BIN --iso3 $PS1/POPN3/Image.bin --iso2 $PS1/POPN2/Image.bin --iso1 $PS1/POPN1/POPNMUSIC.BIN --isoanim $PS1/POPNMUSIC_ANIM/POPNMUSIC_ANIM.BIN --isodisney $PS1/POPN_DISNEY_TUNES/POPN_DISNEY_TUNES.BIN > build/log_mod.txt 2>&1
 ```
 
 - 第 1 引数 = 14 の ISO、第 2 引数 = 13 の ISO（13 は必須）、第 3 引数 = 出力。
@@ -72,6 +76,9 @@ python -u tools/proto_stage3.py path/to/ps2/POPN14/Image.iso path/to/ps2/POPN13/
 | previewmix.py | キー音入りプレビューの生成 |
 | adpcm.py | PS-ADPCM のデコード・エンコード・リサンプル |
 | popn_pmp.py / songs_pmp.py | pop'n music portable（PSP、AC15 譜面復元・`PPHD`・ATRAC3+・キャラアニメ変換） |
+| hslabel.py | ハイスピードの値の絵（オプション画面・プレイ画面）を純正の字形から作る（REPORT 4.49） |
+| charver.py | キャラの初出（衣装ごと）・同名キャラのまとまり・各作品のキャラセレクトの並び（REPORT 4.48） |
+| psplayer.py | PMP1 / PMP2 のキャラアニメ（層・キーフレーム）を pop'n 14 の本体シートへ移す（REPORT 4.47） |
 | popn_pmp2.py / songs_pmp2.py | pop'n music portable 2（PSP + DLC、AC16〜20・`EXTRA_CHARTS` 譜面統合・AES アニメ合成・192×240 ポートレート連結） |
 | pgd.py | PSP DLC（`POPDLxxx`）の PGD 復号 |
 | remybanners.py | ローカル優先＋RemyWiki／公式 HP からの高解像度バナー取得（pop'n 1〜4・PMP1・PMP2 対応） |
@@ -88,28 +95,31 @@ python -u tools/proto_stage3.py path/to/ps2/POPN14/Image.iso path/to/ps2/POPN13/
 | ps1snd.py / xa.py / tim.py / pak.py / ps1lz.py | PS1 サウンド・CD-XA・TIM・POPDATA.PAK 展開 |
 | iso.py | ISO / BIN（2352 バイトセクタ）読み込み |
 | comments_old.py | 8・7・BH の曲コメント |
-| modmenu.py | ハイスピード 0.1 刻み、自動ハイスピード、mod メニュー（2+4+6+8）、キャラセレクト緑ボタンバージョン切替、FAST/SLOW、判定調整 4ms 等（REPORT 4.26） |
+| modmenu.py | ハイスピード 0.1 刻み、自動ハイスピード、mod メニュー（2+4+6）、キャラセレクト緑ボタンバージョン切替、FAST/SLOW、判定調整 4ms 等（REPORT 4.26） |
 | songs11.py / songs12.py / songs13.py | 11〜13 の曲振り分け |
+| ps1anim.py | PS1 pop'n 6 のキャラアニメ（AE 形式、`POPDATA #7..#67`）を pop'n 14 本体シートへ変換（REPORT 4.34） |
+| ps1old.py | PS1 pop'n 1〜4 の画像バンク（Konami LZ・タイル／セル）・アクション表・曲→キャラ番号・ネームプレート。pop'n 1〜4 の曲の担当キャラを元データから決めて本物のアニメにする（REPORT 4.35 / 4.36） |
 
 ## 6. 現在の状況（2026-11-27 時点）
 
-- **最新の成功ビルド（2026-11-27 13:25）**: `build/popn14_mod.iso`（12.47 GB、`6,539,593 sectors`、ログ `build/log_mod.txt`）— **全作品フル構成（14〜1 + BEST HITS! + PMP1 + PMP2 + DLC + アニメロ専属 12 曲 + ディズニーチューンズ 14 曲、全 957 曲・バージョン 1〜20 網羅）**で成功済み。
+- **最新の成功ビルド（2026-11-29）**: `build/popn14_mod_anim13.iso`（`6561429 sectors`、`build_anim_entry … shrunk` は 0 件）— REPORT 4.38〜4.49 の修正入り（4.48 = キャラセレクトの初出・並び・黄ボタン・顔アイコン、4.49 = ハイスピード表示）。PSP キャラはポップンドリーム（PMP2 85）だけ定義が大きすぎて従来のコマ方式。実機確認待ち: リザルト裏のオートセーブ、PMP/PMP2 キャラの表示、SUDDEN+ の SELECT、LIFT の対象、リザルトの FAST/SLOW（右下・リザルトのみ）。
+- **以前の成功ビルド（2026-11-27 13:25）**: `build/popn14_mod.iso`（12.47 GB、`6,539,593 sectors`、ログ `build/log_mod.txt`）— **全作品フル構成（14〜1 + BEST HITS! + PMP1 + PMP2 + DLC + アニメロ専属 12 曲 + ディズニーチューンズ 14 曲、全 957 曲・バージョン 1〜20 網羅）**で成功済み。
   - 直近の全修正をすべて ISO に反映済み：
     1. `popn_pmp2.py`: 4bpp リニア GIM の `palign` バイト単位修正（`pmp2_an_v6:`、`Ergosphere` 等の煙・音符レイヤー横縞解消）
     2. `popn_pmp.py`: PMP1 キャラアイコン（`CHRICON_R.BIN` `64×64` 内の透明余白）をトリミングしてから `32×32` へフィットするよう修正（アイコン縮小の解消）
-    3. `popn8.py`: pop'n 8 公式ネームプレート 1 ページ再パッキング（プレイ画面での名前無表示・紫四角解消）
+    3. `popn8.py`: pop'n 8 公式ネームプレート 1 ページ再パッキング（これだけではプレイ画面の紫四角は直らず、2026-11-28 に本体シートへの統合で修正。下記）
     4. `ps1char.py`: PS1（1〜6）全 106 エントリの曲⇔担当キャラ全件監査・45 曲以上の誤割当＆p6 TIM 番号ズレ修正（REPORT 4.31）
     5. `popn_anim.py` / `popn_disney.py`: PS1 アニメーションメロディ（`--isoanim`、曲名ベース重複除外で専属 12 曲）・ディズニーチューンズ（`--isodisney`、全 14 曲・DP01 譜面・キープポップ君は始点のみ通常ノーツ変換）取り込み対応（REPORT 4.32）
 - 実機（PCSX2）での確認待ち項目:
   1. PMP2 4bpp リニア GIM（`Ergosphere` 等の煙・音符レイヤー）および PMP1 キャラアイコンサイズ
-  2. pop'n 8 キャラのプレイ画面ネームプレート表示
+  2. pop'n 7・8・BEST HITS!・PSP・PS1 キャラのプレイ画面ネームプレート表示と、紫の四角が出ないこと（例: `ラテン / El Pais del sol`、2026-11-28 修正）
   3. PS1（1〜6）の曲⇔担当キャラ一致、および新規追加のアニメロ 12 曲・ディズニーチューンズ 14 曲（`TV ANIME` カテゴリ）の譜面・キー音・BGM・背景・バナー
   4. `J-TEKNO REMIX`・`Over the hill` のキー音・ローリィ縦紫帯解消、pop'n 14 NEW マーク除去＆黒文字化、キャラセレクト 15〜20 ロゴ・1P デフォルト・ランダム右からミミ→ニャミ並び順
 
 ## 7. 残りの作業
 
 1. 最新フルビルド（`build/popn14_mod.iso`・931 曲）の PCSX2 実機確認。
-2. 5 の一部曲の別アレンジ HYPER/EX の取り込み検討。
+2. pop'n 5 の別アレンジ 71（キューバングルーヴ EX らしい未完成レコード）の扱い。ハイテンション（pop'n 5）の不具合内容の確認。
 3. キー音が一部見つからない曲（11 の 1 曲、10・11 の重複 1 曲、8 の 5 曲）の調査。
 4. 6 のアーティスト名のゲーム内画像（#579〜）対応（現在は RemyWiki 表記テキストを描画）。
 
@@ -117,11 +127,34 @@ python -u tools/proto_stage3.py path/to/ps2/POPN14/Image.iso path/to/ps2/POPN13/
 
 - `charbuild.py` の `PAGE_HDR` は **16 バイト**（`<HHIII`）。20 バイトにすると全テクスチャが 4 バイトずれて縦縞ノイズになる。
 - `popn_pmp2.py` の `decode_gim()` における `palign`（16 等）は **バイト単位**（4bpp では 32px 単位）。ピクセル単位で計算すると 4bpp リニア GIM（煙・エフェクト等）が横縞に崩れる。
-- `popn8.py` のネームプレートシート `0xe9` は 4 ページ構成のためそのまま移植せず、`char_nameplate_im()` で公式画像を切り出して `build_nameplate_sheets()`（1 ページシート）へ再パックすること。
+- **キャラのスプライト参照（ネームプレート `w[2]/w[3]`、顔 `w[6..9]`）は必ず本体シート `w[13]` 内を指すこと**。`w[14+2j]` はスプライトではなくアクション枠 `j` のアクション番号（ポインタ表の添字）なので書き換えないこと。プレイ画面は本体シートしか読み込まないため、別シートを指すと名前が出ず、レーン上に紫の四角などのゴミが描かれる。`proto_stage3.attach_char_sprites` が `charbuild.attach_sprites`（本体シートに 1 ページ追加）で処理する（REPORT 4.33）。`pop'n 7〜10`・BEST HITS! の顔 `w[6]/w[8]` も同関数が公式アイコンに差し替える（`char11_words` の 1/2 固定は顔ではない）。
+- `proto_stage3.port()` と `attach_char_sprites` は IMAGE エントリを **(source.ver, 番号)** で記録する。仮想ソース（`PS1CharSource` 等）の `ver` は実在の作品番号（1〜20）や他の仮想ソース（50 / 60 / 70 / 71）と重ねないこと（pop'n 1〜4 のアニメ用ソースを 7 にしていたため pop'n 7 と衝突し、ラテンのオプション画面がアップルキッドになった）。
+- UI シート（例: シート 6）にページを足さないこと。ゲームは元のページ分しか VRAM を確保しないので、足したページは他の画像（立ち絵など）で上書きされる。既存ページの空きに置く（`categories.place_icons`）。
+- pop'n 5 の曲表はゲームでは `SONG_TAB` の 0x18 バイト前から 32 バイト区切り。`Disc5.recs` は属性（w4〜w15）を付け直した後の値で、キー音セットは `w[4]`、レベルは `w[7]`。
+- PS1 のキー音: デチューン（e0）は 4 倍、音量は d5（d7 は ADSR）、パンは ±20 が左右いっぱい。曲ごとのキー音 / BGM 音量は `popn5.key_volume` で反映（REPORT 4.39）。
+- PS1 の XA 表の 5 番目の値（FIX）はゲームが再生開始時に飛ばすセクタ数。`popn5.bgm14_ps1` で同じだけ BGM の頭を捨てる（REPORT 4.38）。
+- バンクのサンプルのレート符号は `previewmix.sf_rate` の一般式で解釈する（固定表だけだと 0x4102 等で音程がずれる）。
+- **アクション枠**: 0 FEVER、1 GOOD、2 GREAT、3・4 おじゃま、5 負け、6 BAD、7 通常、8 勝ち、9 FEVER 勝ち（REPORT 4.47）。枠 7 がプレイ中の普段の姿。
+- PSP キャラは `psplayer.py` で層のまま純正形式へ移す（ログの `psp layers` を確認）。PMP1 の名前・ネームプレートはキャラの表の番号で引く（REPORT 4.47）。
+- ハイスピードの表示は純正の ×2.5 の絵を書き換えている（`hslabel.py`）。オプション語のハイスピードのビットは常に 0x10 か 0 で、実際の速さは速度フックが決める（REPORT 4.49）。
+- キャラの初出（`charver.py`）: 9〜13 の記録のビットは、その作品番号までしか作品を表さない。新しいキャラを足して表示が違うときは `charver.VER` に書く（REPORT 4.48）。
+- キャラの大きさ: PS1（1〜6）変換キャラは縦等倍（ユーザー指定）。PMP/PMP2 も等倍（座標は 14 と同じ: 枠 128×256、足元 y = 246）。`charbuild.crop_psp_frames` で枠の外を切り落とす。`build_anim_entry` のページ数が足りないと自動縮小されて小さく浮くので、ログの `shrunk` を確認すること。本体シートはネームプレート込みで最大 7 ページ（プレイ画面のページ枠は全部で 32 枚、REPORT 4.43）。
+- PMP2 の AES の層: `rec[1] == 3` は入れ子のアクション（`rec[5]` = アクション番号）。キーフレームは種別（1 アンカー・2 拡大・3 回転・4 位置・5 不透明度）で引く（`charbuild._aes_tracks`）。GIM は直接色の形式 0〜3 もあり、1 つの GIM に絵が 2 枚入っていることもある（最初の絵を使う）。種別 6 は加算合成の強さ。PMP1 も同じ合成（キーフレームの基準はヘッダー +8）（REPORT 4.40 / 4.42）。
+- キャラシートには、ヘッダーのページ数より実サブファイルが多いものがある（13 `#440`、12 `#418`、8 `#534`）。ページ追加は必ず末尾に行う。
+- pop'n 1〜4 の曲の担当キャラは `PS1_SONG_CHAR` ではなくディスクの元データ（`ps1old.song_char`）で決まる。`--iso1`〜`--iso4` が必要。
+- PS1 変換キャラ（`ps1char.build_from_portrait`）は横幅を 6/7 にして幅 128 のプレイ枠に収める。`pop'n 6` の胸像は `bust=True`（下端 y=256 に固定、跳ねない）。`pop'n 6` のアイコン番号はポートレート番号 +758（`#729` まで）と +720（`#813` 以降）で、`#1564` 以降はアイコンではなく曲バナー。
 - `charbuild.py` の `build_anim_entry` は純正 pop'n 14 互換として **ポインタ数 12 本**・`off_a` に 48 バイト終端センチネル `(0xfffe, -1, 0, ...)`・`off_b = 0` を出力すること（`off_a`/`off_b` に `start` を入れるとプレイ画面に紫帯等のゴミオーバーレイが出る）。
 - PS1 バンクの先頭 4 バイトはビッグエンディアンの `(sample_base << 4)`。`0x20` 固定にせずヘッダから自動取得すること（`popn5.bank14_from`）。
 - PS1 譜面（pop'n 5 `ty==1` / pop'n 6 `ty==3`）の `1 <= v < 32` はキャラモーション指示であり無音ではない。`v == 0` のみ無音に変換すること。
 - `pop'n 9` の CS 新曲（`idx=67..98`）は曲テーブルの音量欄が `0`。そのまま `bank14(..., 0)` に渡さず既定音量（106）で補うこと。
+- PMP1 の層の画像番号 `rec[5]` は 1 を引く（PMP2 は引かない。入れ子の番号はどちらも引かない）。入れ子は拡大・回転・不透明度・時間の伸縮も反映する（REPORT 4.45）。
+- `modmenu.py` の状態領域（`S_*`）は大きさに注意して割り当てること（`S_SP2` は 8 バイト × 2 人。SUDDEN+ のフラグと重なっていて付け外しが効かなかった、REPORT 4.45）。
+- 描画の種類は優先順位で見分ける（LIFT は `lift_prio`。プレイ画面の一覧は REPORT 4.46）。位置だけで選ぶと背景や曲名まで巻き込む。PCSX2 のセーブステートから描画リストを読める。
+- 特定の場面だけに描くときは、場面のハンドラ −0x7940(gp) の番地とフェード（−0x79c4 / −0x79c8）で判定する（REPORT 4.45）。
+- セーブデータは `patch_save` で移してある。MOD のコードで元の番地（0x1a53a40〜）を直接使わないこと（`cfg` / `adj` からの差で求める）。
+- 保存処理 0x1e9570 は単独では動かない。0x1ea430（初期化）・0x1ea410（後始末）と、別スレッドから毎フレームの 0x1ea3d0 が要る。成績がセーブデータに書かれるのはリザルトの最初 0x156820（REPORT 4.44）。
+- 名前順の並べ替えは曲のレコードのジャンル名の文字列で行われる。漢字・ひらがなのジャンル名は `genrefont.GENRE_READING` の読み（カタカナ）をレコードに書く（画像は元の表記）。新しい漢字のジャンル名を取り込んだら表に足すこと（REPORT 4.41）。
+- 曲名・アーティスト名の画像は元の表記（`title_display` / `artist_display`）で描き、cp932 にない字はレコードの文字列だけ代用する（`genrefont.to_cp932`）。
 - 一覧のジャンル名は **全角** にすること（半角混在で選曲画面のソートがハングする。`genrefont.full()` を通す）。
 - キャラセレクト行生成（`proto_stage3.py` `_canon_grid_ids`）では統合 `char_id` で `sorted()` しないこと（2P カラーが先頭に入れ替わる原因）。
 - `proto_stage3.py` の ELF 書き換えには `ins_set` ではなく `struct.pack_into('<I', elf, fo(va), word)` を使う。

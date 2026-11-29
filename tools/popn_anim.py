@@ -15,13 +15,14 @@ from pak import files, pack
 from ps1lz import unpack
 from previewmix import mix_preview
 from popn8 import P8
-from popn5 import HEADER14, container, bank14_from, bgm14_ps1
+from popn5 import HEADER14, container, bank14_from, bgm14_ps1, key_volume
 import xa, tim
 import genrefont as GF
 import songs_anim as SA
 
 EXE, POPDATA, XAFILE = '/SLPM_865.92', '/POPDATA.PAK', '/POPANIXA.PAK'
 XA_TAB, PITCH_OFF = 0x91c14, 0x8f57c
+VOL_TAB = 0x91b04       # 曲ごとの音量 4 バイト（キー音, BGM。VA 0x800a1304、REPORT 4.39）
 FPS = 60
 
 
@@ -147,7 +148,8 @@ class PAnim(P8):
         c9 = convert_chart_anim(ch_raw, five_btn=False)
         c5 = convert_chart_anim(ch_raw, five_btn=True)
         chart = container([c9, None, c5, None, c9, c9])
-        self.sd_files = [bank14_from(disc, km, bk), chart, bgm14_ps1(disc, index)]
+        se_vol, bgm_vol = struct.unpack_from('<2H', disc.exe, VOL_TAB + 4 * index)
+        self.sd_files = [key_volume(bank14_from(disc, km, bk), se_vol, bgm_vol), chart, bgm14_ps1(disc, index)]
         self.preview = mix_preview(*self.sd_files)
         nlv = SA.LV_N[index]
         b5lv = max(1, nlv - 4)

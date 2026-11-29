@@ -33,6 +33,7 @@ import genrefont as GF
 import pgd
 import songs_pmp2 as SP2
 import charbuild as CB
+import psplayer as PL
 
 AC_CHART_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'ac_charts_pmp2')
 AT3_EXTRA_TRIM_PMP2 = -58  # empirical lead-in beyond RIFF fact_delay (total 1990 for fact_delay=2048)
@@ -88,17 +89,51 @@ def decode_gim(raw, keep_alpha=True):
     pos = 16
     while pos + 16 <= len(raw):
         bid, _, nsz, _ = struct.unpack_from('<HHII', raw, pos)
-        if bid == 0x04:
+        # 1 つの GIM に絵が 2 枚入っていることがある（パレット付きの本体 + 別の直接色の画像）: 最初の絵を使う。
+        # 以前は後の画像ブロックで上書きし、カケルくん・カロリーヌ＆ヤンゲルスの体がほとんど空になっていた
+        if bid == 0x04 and img_blk is None:
             img_blk = raw[pos + 16:pos + nsz]
-        elif bid == 0x05:
+        elif bid == 0x05 and pal_blk is None:
             pal_blk = raw[pos + 16:pos + nsz]
         pos += 16 if bid in (0x02, 0x03) else (nsz if nsz > 0 else 16)
-    assert img_blk is not None and pal_blk is not None, 'Missing GIM image/palette block'
+    assert img_blk is not None, 'Missing GIM image block'
 
     ihdr_sz, _, ifmt, iord, w, h, bpp, palign = struct.unpack_from('<8H', img_blk, 0)
     idata_off = struct.unpack_from('<I', img_blk, 28)[0]
     if idata_off < ihdr_sz:
         idata_off = ihdr_sz + 16
+    if ifmt in (0, 1, 2, 3):
+        # 直接色（パレットなし）: 0 RGB565 / 1 RGBA5551 / 2 RGBA4444（2 バイト）/ 3 RGBA8888（4 バイト）。
+        # 以前は INDEX8 として読み、カケルくん（PMP2）等の体がほとんど透明になっていた（REPORT 4.40）
+        bpb = 4 if ifmt == 3 else 2
+        row_b = w * bpb
+        al = max(16, palign) if iord == 1 else (palign or 1)
+        pitch = (row_b + al - 1) // al * al
+        hb = ((h + 7) & ~7) if iord == 1 else h
+        rb = np.frombuffer(img_blk[idata_off:idata_off + pitch * hb], dtype=np.uint8)
+        if iord == 1:
+            bw, bh = pitch // 16, hb // 8
+            rb = rb[:bw * bh * 128].reshape(bh, bw, 8, 16).transpose(0, 2, 1, 3).reshape(bh * 8, bw * 16)
+        else:
+            rb = rb[:pitch * hb].reshape(hb, pitch)
+        rb = np.ascontiguousarray(rb[:h, :row_b])
+        out = np.zeros((h, w, 4), dtype=np.uint8)
+        if ifmt == 3:
+            out[:] = rb.reshape(h, w, 4)
+        else:
+            p16 = rb.view('<u2').reshape(h, w).astype(np.uint32)
+            if ifmt == 0:
+                out[..., 0] = (p16 & 0x1f) * 255 // 31; out[..., 1] = ((p16 >> 5) & 0x3f) * 255 // 63
+                out[..., 2] = ((p16 >> 11) & 0x1f) * 255 // 31; out[..., 3] = 255
+            elif ifmt == 1:
+                out[..., 0] = (p16 & 0x1f) * 255 // 31; out[..., 1] = ((p16 >> 5) & 0x1f) * 255 // 31
+                out[..., 2] = ((p16 >> 10) & 0x1f) * 255 // 31; out[..., 3] = (p16 >> 15) * 255
+            else:
+                out[..., 0] = (p16 & 0xf) * 17; out[..., 1] = ((p16 >> 4) & 0xf) * 17
+                out[..., 2] = ((p16 >> 8) & 0xf) * 17; out[..., 3] = ((p16 >> 12) & 0xf) * 17
+        if not keep_alpha:
+            out[..., 3] = 255
+        return Image.fromarray(out, 'RGBA')
 
     if ifmt == 4:  # INDEX4 (4 bpp: 2 pixels per byte, low nibble first; palign is in bytes, e.g. 16B = 32px)
         row_bytes = (w + 1) // 2
@@ -170,7 +205,7 @@ def decode_gim_banner(raw):
 
 def _pmp2_dance_to_anim_entry(ac_bytes, cache_key):
     """Convert PMP2 DANCE_CHAR AC archive (AES + AEL + GIMs) -> pop'n 14 main anim IMAGE.DAT entry."""
-    h = hashlib.sha1(('pmp2_an_v6:' + cache_key).encode('utf-8')).hexdigest()
+    h = hashlib.sha1(('pmp2_an_v20:' + cache_key).encode('utf-8')).hexdigest()
     cp = os.path.join(adpcm.CACHE, h + '.img')
     if os.path.exists(cp):
         return open(cp, 'rb').read()
@@ -194,6 +229,7 @@ def _pmp2_dance_to_anim_entry(ac_bytes, cache_key):
 
     # Collect layer records per action
     raw_acts = {}
+    acts_by_idx = []                                   # アクション番号順（層の種別 3 = 入れ子のアクションの参照先）
     for ai in range(n_anim):
         so = struct.unpack_from('<I', ael, off_idx + 4 * ai)[0]
         nm = ael[off_nam + 24 * ai:off_nam + 24 * (ai + 1)].split(b'\0', 1)[0].decode('ascii', 'replace').lower()
@@ -206,33 +242,32 @@ def _pmp2_dance_to_anim_entry(ac_bytes, cache_key):
             p += 2
             lo = off_layers + v * 2 - 2
             if 0 <= lo and lo + 34 <= len(aes):
-                layers.append(struct.unpack_from('<17H', aes, lo))
+                layers.append(CB.aes_layer(aes, lo))
+        acts_by_idx.append(layers)
         if layers:
             raw_acts[nm] = layers
 
-    # Map to pop'n 14 10-action order: 0=WAIT, 1=GREAT, 2=FEVER, 3=GOOD, 4=BAD, 5=DANCE, 6=WIN, 7=LOSE, 8=WIN2, 9=LOSE2
-    wanted_names = [
-        ('neu', 'wait', 'wai'),
-        ('gre', 'great', 'goo', 'neu'),
-        ('fev', 'fever', 'gre', 'neu'),
-        ('goo', 'good', 'neu'),
-        ('mis', 'bad', 'los', 'neu'),
-        ('dan', 'patapata', 'fev', 'gre', 'neu'),
-        ('win1', 'win', 'fev', 'neu'),
-        ('los', 'lose', 'mis', 'neu'),
-        ('win2', 'win1', 'win', 'neu'),
-        ('los_loop', 'los', 'mis', 'neu'),
-    ]
+    wanted_names = PL.SLOTS
     rendered_acts = {}
     def get_rendered(nm):
         if nm not in rendered_acts:
-            rendered_acts[nm] = CB.compose_aes_action(aes, off_layers, raw_acts[nm], get_gim, max_frames=5)
+            rendered_acts[nm] = CB.compose_aes_action(aes, off_layers, raw_acts[nm], get_gim, max_frames=5,
+                                                       actions=acts_by_idx)
         return rendered_acts[nm]
+
+    # 純正と同じ層の形式へ（滑らか。REPORT 4.47）。入らないときだけ、下のコマを焼き込む方式
+    names = PL.slot_actions(raw_acts, lambda nm: bool(get_rendered(nm)))
+    if names:
+        out = PL.build_entry_layers(aes, off_layers, raw_acts, acts_by_idx, get_gim, names, label=cache_key)
+        if out:
+            os.makedirs(adpcm.CACHE, exist_ok=True)
+            open(cp, 'wb').write(out)
+            return out
 
     frames = []
     actions = []
     act_fidx_cache = {}
-    for cands in wanted_names:
+    for slot, cands in enumerate(wanted_names):
         chosen = None
         for nm in cands:
             if nm in raw_acts and get_rendered(nm):
@@ -251,7 +286,7 @@ def _pmp2_dance_to_anim_entry(ac_bytes, cache_key):
             for im, ax, ay, dur in get_rendered(chosen):
                 fidx = len(frames)
                 frames.append((im, ax, ay))
-                aseq.append((fidx, dur, 64, 246))
+                aseq.append((fidx, dur, 64, CB.PSP_FOOT_Y))
             act_fidx_cache[chosen] = aseq
         actions.append(act_fidx_cache[chosen])
 
@@ -265,9 +300,11 @@ def _pmp2_dance_to_anim_entry(ac_bytes, cache_key):
                 spr = spr.resize((max(4, int(round(spr.width * sc))), max(4, int(round(spr.height * sc)))), Image.LANCZOS)
                 frames.append((spr, spr.width // 2, spr.height))
                 break
-        actions = [[(0, 16, 64, 246)] for _ in range(10)]
+        actions = [[(0, 16, 64, CB.PSP_FOOT_Y)] for _ in range(10)]
 
-    out = CB.build_anim_entry(frames, actions, max_pages=3)
+    else:
+        frames = CB.crop_psp_frames(frames)
+    out = CB.build_anim_entry(frames, actions, max_pages=6)
     os.makedirs(adpcm.CACHE, exist_ok=True)
     open(cp, 'wb').write(out)
     return out
@@ -384,6 +421,12 @@ def at3_to_bgm14_pmp2(raw, vol=0x72):
     os.makedirs(adpcm.CACHE, exist_ok=True)
     open(path, 'wb').write(out)
     return out
+
+
+# DLC にはキャラ名の文字列がない（公式ネームプレート画像の表記に合わせる）
+DLC_CHAR_NAMES = {87: 'フェルナンド', 102: 'DTO', 103: 'MZD', 104: 'MZD', 105: 'エージェント', 106: 'アルト２．０',
+                  115: 'デクスター', 119: 'アリシア', 120: 'ケンジ', 121: 'オオカミ少年', 126: 'タタン', 136: 'マリン',
+                  145: 'MZD', 146: 'エリカ'}
 
 
 class DiscPMP2:
@@ -583,7 +626,7 @@ class DiscPMP2:
     def song_chars(self, sid, char_ver):
         """Build 1P / 2P pop'n 14 character records for PMP2 song `sid` (base or DLC)."""
         meta = self.song_meta(sid)
-        cname = meta.get('char_name') or meta['genre']
+        cname = DLC_CHAR_NAMES.get(sid) or meta.get('char_name') or meta['genre']
         vbits = (1 << (char_ver - 1)) if 1 <= char_ver <= 14 else 0
 
         if sid <= 86:
@@ -614,7 +657,7 @@ class DiscPMP2:
                         pim = pim_l
                 else:
                     pim = Image.new('RGBA', (192, 240), (0, 0, 0, 0))
-                port_e = self._alloc_blob(CB.build_portrait_entry(pim, cache_key=f'pmp2_p2_{cid}_{ph_l:x}_{ph_r:x}'))
+                port_e = self._alloc_blob(CB.build_portrait_entry(pim, cache_key=f'pmp2_p4_{cid}_{ph_l:x}_{ph_r:x}'))
                 # Icon GIM (32x32)
                 ih = u[17 + p]
                 if ih in self.icon_dict:
@@ -679,7 +722,7 @@ class DiscPMP2:
             dc_ac = dc_acs[min(p, len(dc_acs) - 1)]
             main_e = self._alloc_blob(_pmp2_dance_to_anim_entry(dc_ac, f'dlc_{sid}_{p}'))
             pim = port_gims[min(p, len(port_gims) - 1)] if port_gims else Image.new('RGBA', (192, 240), (0, 0, 0, 0))
-            port_e = self._alloc_blob(CB.build_portrait_entry(pim, cache_key=f'pmp2_dlcp2_{sid}_{p}'))
+            port_e = self._alloc_blob(CB.build_portrait_entry(pim, cache_key=f'pmp2_dlcp4_{sid}_{p}'))
             iim = icon_gims[min(p, len(icon_gims) - 1)] if icon_gims else pim.resize((32, 32), Image.LANCZOS)
             self._vicons[cid] = iim
             if np_gims:
@@ -726,7 +769,7 @@ class DiscPMP2:
                     pim.paste(pim_r, (pim_l.width, 0))
                 else:
                     pim = pim_l
-                port_e = self._alloc_blob(CB.build_portrait_entry(pim, cache_key=f'pmp2_p2_{cid}_{ph_l:x}_{ph_r:x}'))
+                port_e = self._alloc_blob(CB.build_portrait_entry(pim, cache_key=f'pmp2_p4_{cid}_{ph_l:x}_{ph_r:x}'))
                 ib, io_, is_ = self.icon_dict[ih]
                 self._vicons[cid] = decode_gim(ib[io_:io_ + is_], keep_alpha=True)
                 if nph in self.np_dict:
@@ -879,6 +922,9 @@ class PMP2:
         self.genre = to_cp932(GF.full(meta['genre']))
         self.title = to_cp932(meta['title'])
         self.artist = to_cp932(meta['artist']).decode('cp932')
+        # 曲名・アーティスト名の画像は元の表記で描く（cp932 の文字列は置き換え済み: uƏn -> uen、ＴЁЯＲＡ -> ＴERＲＡ）
+        self.title_display = meta['title'].replace(chr(13) + chr(10), chr(10)).replace(chr(13), chr(10))
+        self.artist_display = meta['artist']
         self.comment = to_cp932(meta['comment'])
         self.band = SP2.BAND.get(sid, 0)
         orig = SP2.ORIGIN.get(sid, 20)
@@ -889,9 +935,9 @@ class PMP2:
 
     def image(self, off):
         if off == 0x10:
-            return GF.render_title(self.title.decode('cp932'))
+            return GF.render_title(self.title_display or self.title.decode('cp932'))
         if off == 0x18:
-            return GF.render_title(self.artist or ' ')
+            return GF.render_title(self.artist_display or self.artist or ' ')
         if off == 0x40:
             import remybanners as RB
             p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'banners_pmp2', f'{self.index}.png')

@@ -24,6 +24,18 @@ KEY_GAIN = 0.6                                     # key sounds against the BGM 
 SF_RATE = {0x3e44: 44100, 0: 44100, 0x447d: 32000, 0x4800: 24000, 0x4a44: 22050, 0x507d: 16000, 0x5400: 12000, 0x5644: 11025}
 
 
+def sf_rate(sf):
+    """サンプルの再生レート符号 -> Hz。上位バイトが半音（大きいほど低い）、下位バイトが 1/128 半音の微調整
+    （大きいほど高い）で、0x3e44 = 44.1 kHz: 半音差 d = (hi - 0x3e) - (lo - 0x44) / 128、rate = 44100 * 2^(-d/12)。
+    表の 7 値（32000 / 24000 / 22050 / 16000 / 12000 / 11025）と 0.1% 以内で一致。以前は表にない符号
+    （pop'n 11〜13 で多い 0x4102 ≒ 36 kHz 等）を 44.1 kHz とみなし、自前プレビューのキー音が数半音高く
+    なっていた（pop'n 11 サウンドトラック）。"""
+    if sf == 0:
+        return 44100
+    d = ((sf >> 8) - 0x3e) - ((sf & 0xff) - 0x44) / 128.0
+    return int(round(44100 * 2 ** (-d / 12)))
+
+
 def _channels(t):
     """Channels of a tone entry (1 = mono, 2 = stereo, 0 = empty): byte 3 is always the channel count
     (byte 1 is the voice choke/polyphony group: 0xff = free, 1..4 = group)."""
@@ -48,7 +60,7 @@ def _samples(bank):
             continue
         if j not in dec:
             off, size, c, sf = smp[j]
-            sr = SF_RATE.get(sf, 44100)
+            sr = SF_RATE.get(sf) or sf_rate(sf)
             l = adpcm.decode(bank[data + off:data + off + size]).astype(np.float32)
             r = adpcm.decode(bank[data + off + size:data + off + 2 * size]).astype(np.float32) if c == 2 else l
             if sr != RATE:
@@ -79,7 +91,11 @@ def _events(chart):
 
 def mix_preview(bank, chart, bgm):
     """SDP preview file: the cut_preview window of the BGM with the key sounds mixed in."""
-    key = hashlib.sha1(b'pv6' + bank + chart + bgm).hexdigest()
+    # 表にないレート符号を含むバンクだけ作り直す（pv7）。それ以外は以前のキャッシュ（pv6）のまま
+    odd = bank[:4] == BANK14 and any(
+        struct.unpack_from('<H', bank, 0x8010 + 16 * j + 10)[0] not in SF_RATE
+        for j in range(struct.unpack_from('<I', bank, 0x8000)[0]))
+    key = hashlib.sha1((b'pv7' if odd else b'pv6') + bank + chart + bgm).hexdigest()
     path = os.path.join(adpcm.CACHE, key + '.sdp')
     if os.path.exists(path):
         return open(path, 'rb').read()

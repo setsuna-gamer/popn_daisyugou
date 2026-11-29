@@ -49,15 +49,17 @@ def char7(e, c, default_bits=0x0040):
     short_p = struct.unpack_from('<I', e, o + 0x04)[0]
     flags = CHAR7_VER_BITS.get(c, default_bits)
     main, portrait = struct.unpack_from('<II', e, o + 0x1c)
-    icon, np_ref = struct.unpack_from('<II', e, o + 0x30)   # np_ref: official nameplate (sheet 0xe6, 102x40)
+    np_ref = struct.unpack_from('<I', e, o + 0x34)[0]       # official nameplate (sheet 0xe6, 102x40)
+    # キャラセレクトの 32x32 顔アイコン（シート 9）。+0x30 は丸い選択バッジ（118x118）なので使わない。
+    # 選択できないキャラ（CPU 専用）は +0x3c のプレイ画面用の顔を使う
+    icon, face = struct.unpack_from('<II', e, o + 0x38)
     if np_ref == 0xffffffff or (np_ref >> 16) == 0:
         np_ref = 0
     acts_raw = struct.unpack_from('<10I', e, o + 0x44)
     acts = tuple(acts_raw[i] for i in ACTS_PERM)
     size = struct.unpack_from('<I', e, o + 0x90)[0]
     if icon == 0xffffffff:
-        # Use unused official icon sprites on sheet #4 where available (BOY3/BOY6), else sentinel for portrait-cropped icon
-        icon = {98: 0x40010, 99: 0x40011}.get(c, 0xffff)
+        icon = face if face >> 16 not in (0, 0xffff) else 0xffff   # 0xffff: proto_stage3 が立ち絵から作る
     t = (short_p, flags, np_ref, icon, 0, 0, 0, 0, portrait << 16, size, main) + acts + (0x20, 0x20, 0x20, 0)
     return char11_words(t)
 
@@ -160,7 +162,8 @@ class P7(P8):
                 self.slot_sd[sl] = (bk_idx[b_src], bgm_idx[b_id])
         self.preview = mix_preview(*self.sd_files[:3])      # BGM + key sounds
         self.genre = genre.encode('cp932')
-        self.title = title.encode('cp932')
+        self.title_display = title                   # 曲名の画像はこの表記で描く（cp932 にない字も）
+        self.title = GF.to_cp932(title)
         self.comment = CM.comment(CM.C7[index]).encode('cp932')    # drawn under the banner (comments_old)
         lv = [m[3] if m[1] else 0 for m in modes] + [modes[4][3] if modes[4][1] else 0]
         self.levels = bytes(min(x, 0x7f) for x in lv)

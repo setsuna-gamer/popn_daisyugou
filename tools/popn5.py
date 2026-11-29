@@ -64,6 +64,12 @@ class Disc5:
             if w[1] == 0 or w[1] >= len(self.files):
                 break
             self.recs.append(w); o += SONG_REC
+        # ゲームの曲表は SONG_TAB の 0x18 バイト前から 32 バイトずつ（SLPM_869.37 0x80018228、102 件）:
+        # ゲームのレコード k = 上で読んだ recs[k-1] の w4〜w15（属性）+ recs[k] の w0〜w3（曲番号・譜面）。
+        # 属性を正しいレコードに付け直し、w4 = キー音セット番号、w5 = 背景／キャラ、w6 = フラグ、w7 / w8 = レベル、
+        # w9 = 表示 BPM とする（以前は 1 件ずれた属性を使い、レベルが隣の曲の値になっていた。REPORT 4.39）
+        attrs = [struct.unpack_from('<12H', self.exe, SONG_TAB - 0x18)] + [w[4:16] for w in self.recs[:-1]]
+        self.recs = [tuple(w[:4]) + tuple(a) for w, a in zip(self.recs, attrs)]
         self._xa_ch = {}
 
     @classmethod
@@ -136,9 +142,18 @@ def container(sections):
     return out + bytes(-len(out) % 2048)
 
 
-def bank14_ps1(disc, song):
-    """The song's key sounds rendered to a pop'n 14 bank (one mono sample per sound)."""
-    km, bk = struct.unpack_from('<2H', disc.exe, SOUND_TAB + 8 * song)
+def _vols(disc, sound_set):
+    """サウンド表 +4 / +6 = キー音 / BGM の音量（SetSongSeVol / SetSongBgmVol の DefVol）。"""
+    return struct.unpack_from('<2H', disc.exe, SOUND_TAB + 8 * sound_set + 4)
+
+
+def bank14_ps1(disc, sound_set):
+    """The key sounds of sound set `sound_set` rendered to a pop'n 14 bank (one mono sample per sound).
+
+    The sound table is indexed by the chart record's sound-set number (record word 4, minus 1), NOT by the
+    song id: for songs 0..60 both agree, but the alternate arrangements (ids 61..71) and the extra songs
+    68 / 69 have their own sets (e.g. id 68 -> set 91, while table entry 68 is ヨーデル's set)."""
+    km, bk = struct.unpack_from('<2H', disc.exe, SOUND_TAB + 8 * sound_set)
     return bank14_from(disc, disc.files[km], disc.files[bk])
 
 
@@ -155,13 +170,34 @@ def _pick_rate(max_ratio, cap_rate):
     return best
 
 
+def _pan14(pn):
+    """PS1 のパン（dd 命令の 2 バイト目、符号付き -20..+20 = 左いっぱい..右いっぱい。ドライバは +20 して
+    0..40 の 41 段の表で左右の音量を決める）-> pop'n 14 のトーンの位置（1..127、0x40 = 中央。モノラルは
+    左右 2 バイトとも同じ値: 純正のバンクと同じ）。以前は ±20 を ±10/64 にしか振らず、2 バイトも別の値だった"""
+    return max(1, min(127, int(round(64 + pn * 63 / 20.0))))
+
+
+def key_volume(bank, se_vol, bgm_vol):
+    """曲ごとの音量（ゲームの SetSongSeVol / SetSongBgmVol の DefVol: キー音 0..0x3fff、BGM（CD 音声）0..0x7fff）
+    からキー音と BGM の比を出し、pop'n 14 バンクのキー音量（ヘッダ +8、既定 100）に反映する。BGM は変換で
+    元の大きさのままなので、比が PS1 全作品の中央値（REL_REF）なら 100（REPORT 4.39）"""
+    if not se_vol or not bgm_vol or bank[:4] != BANK14:
+        return bank
+    rel = (se_vol / 16383.0) / (bgm_vol / 32767.0)
+    kv = max(50, min(127, int(round(100 * rel / REL_REF))))
+    return bank[:8] + bytes((kv,)) + bank[9:]
+
+
+REL_REF = 1.14            # PS1 全作品の (キー音量 / 0x3fff) / (BGM 音量 / 0x7fff) のおおよその中央値
+
+
 def bank14_from(disc, keymap, bank, n_entries=256, sample_base=0x20):
     # PS1 bank header bytes 0..3 store (sample_base << 4) in big-endian (e.g. 0x0200->0x20, 0x0260->0x26, 0x0800->0x80)
     if len(bank) >= 8:
         hdr_base = struct.unpack_from('>I', bank, 0)[0] >> 4
         if 0 < hdr_base < 0x100:
             sample_base = hdr_base
-    tag = b'b5v6' if (n_entries, sample_base) == (256, 0x20) else b'b5v6' + struct.pack('<HH', n_entries, sample_base)
+    tag = b'b5v7' if (n_entries, sample_base) == (256, 0x20) else b'b5v7' + struct.pack('<HH', n_entries, sample_base)
     key = hashlib.sha1(tag + keymap + bank).hexdigest()
     path = os.path.join(adpcm.CACHE, key + '.bank')
     if os.path.exists(path):
@@ -205,7 +241,7 @@ def bank14_from(disc, keymap, bank, n_entries=256, sample_base=0x20):
                     enc = adpcm.encode_vag(np.clip(np.round(y), -32768, 32767).astype(np.int32))
                     idx[k] = len(out_smp); out_smp.append((len(data), len(enc), sf, r_eff)); data += enc
                 smp_i = idx[k]
-                pn = max(-63, min(63, pan))
+                pn = max(-20, min(20, pan))
                 vol = max(1, min(0x7f, volume * min(vel, 127) // 127))
             else:
                 parts = []
@@ -222,7 +258,7 @@ def bank14_from(disc, keymap, bank, n_entries=256, sample_base=0x20):
                     seg = y[:max_len - start]
                     parts.append((start, seg, g))
                     end_len = max(end_len, start + len(seg))
-                    w_pan += max(-63, min(63, pan)) * g
+                    w_pan += max(-20, min(20, pan)) * g
                     w_sum += g
                 if not parts or end_len == 0:
                     tab += bytes(16); continue
@@ -238,11 +274,11 @@ def bank14_from(disc, keymap, bank, n_entries=256, sample_base=0x20):
                     mix = np.zeros(28, dtype=np.float64)
                 enc = adpcm.encode_vag(np.clip(np.round(mix), -32768, 32767).astype(np.int32))
                 smp_i = len(out_smp); out_smp.append((len(data), len(enc), sf, r_eff)); data += enc
-                pn = max(-63, min(63, int(round(w_pan / w_sum)))) if w_sum > 0 else 0
+                pn = max(-20, min(20, w_pan / w_sum)) if w_sum > 0 else 0
                 vol = 0x7f
             _, sz_b, _, sr = out_smp[smp_i]
             ms = sz_b // 16 * 28 * 1000 // sr
-            tab += bytes((0, 0xff, 0, 1)) + struct.pack('<I', ms) + bytes((0x40 - pn // 2, 0x40 + pn // 2)) + \
+            tab += bytes((0, 0xff, 0, 1)) + struct.pack('<I', ms) + bytes((_pan14(pn),) * 2) + \
                 struct.pack('<HI', smp_i, vol)
         return tab, out_smp, data
 
@@ -266,13 +302,19 @@ def bank14_from(disc, keymap, bank, n_entries=256, sample_base=0x20):
 
 def bgm14_ps1(disc, song):
     """The song's XA BGM -> pop'n 14 BGM (37.8 -> 44.1 kHz, PS-ADPCM)."""
-    ch, start, length = struct.unpack_from('<3I', disc.exe, getattr(disc, 'xa_tab', XA_TAB) + 20 * song)
-    key = hashlib.sha1(b'x5v1' + disc.path.encode() + struct.pack('<3I', ch, start, length)).hexdigest()
+    ch, start, length, _one, fix = struct.unpack_from('<5I', disc.exe, getattr(disc, 'xa_tab', XA_TAB) + 20 * song)
+    key = hashlib.sha1(b'x5v2' + disc.path.encode() + struct.pack('<4I', ch, start, length, fix)).hexdigest()
     path = os.path.join(adpcm.CACHE, key + '.bgm')
     if os.path.exists(path):
         return open(path, 'rb').read()
+    # XA 表の 5 番目の値（ゲーム内のデバッグ表示名 "FIX"）は同期の補正: ゲームは再生開始セクタに FIX を足し、
+    # XA の先頭 FIX セクタ分（1 倍速で 1/75 秒ずつ）を飛ばして鳴らす（pop'n 5 SLPM_869.37 0x8001ef1c:
+    # START_SECTOR += FIX）。飛ばさないと BGM が遅れてキー音が走る（ハイテンション 38 = 0.51 秒、
+    # ゲッターロボ 34 = 0.45 秒）。PS1 の pop'n 1〜6・アニメロ・ディズニーとも同じ 20 バイトの表
+    skip = int(round(fix * 37800 / 75))
     chans = []
     for c in disc.xa_song(song):
+        c = c[skip:]
         y = resample_poly(c.astype(np.float64), 7, 6)          # 37800 -> 44100
         chans.append(adpcm.encode(np.clip(np.round(y), -32768, 32767).astype(np.int32)))
     data = adpcm.join(*chans)
@@ -284,14 +326,19 @@ def bgm14_ps1(disc, song):
 
 # Alt-arrangement HYPER / EX charts stored under separate song IDs (separate BGM & key-sound bank):
 #   base_sid -> {slot_idx (1=H, 3=EX): alt_sid}
+#   どの曲の別アレンジかは、レコードの並び（HYPER 群・EX 群の中で元曲の位置に入っている）と
+#   BGM（XA）の長さ・BPM・譜面の終わりの一致で決めた（REPORT 6.9）。以前の 48→66/70・59→67 は誤りで、
+#   66 はバラード（BPM 120・XA 2211 セクタ）、67 はキューバングルーヴ（BPM 180・XA 2172）、
+#   70 はクラシック５の EX（HYPER の 63 と同じ BPM 150・終わり 97.4 秒）。
+#   71 はキューバングルーヴの EX（曲表を正しく区切るとレベル 27・BPM 180。以前は区切りのずれで 0 に見えていた）。
 ALT_ARR = {
     36: {1: 61},            # ガンダム / 翔べ！ガンダム (H)
     41: {1: 62},            # アイドルポップ / ファーストステップ (H)
-    43: {1: 63},            # クラシック５ / Step in Space (H)
+    43: {1: 63, 3: 70},     # クラシック５ / Step in Space (H, EX)
     44: {1: 64},            # ディーアイワイ / 日曜大工 (H)
     45: {1: 65},            # ピュア / セイシュンing (H)
-    48: {1: 66, 3: 70},     # クリスタル / Escapes from your love (H, EX)
-    59: {1: 67},            # スペシャルエンディング / Tap'n! Slap'n! Pop'n Music! (H)
+    46: {1: 66},            # バラード (H)
+    49: {1: 67, 3: 71},     # キューバングルーヴ (H, EX)
 }
 
 
@@ -307,7 +354,12 @@ class P5(P8):
         ex = disc.chart(recs[2][1]) if len(recs) > 2 else None
         lv_h = recs[1][7] if hy else 0
         lv_ex = recs[2][7] if ex else 0
-        self.sd_files = [bank14_ps1(disc, index), None, bgm14_ps1(disc, index)]
+        # キー音のセットは曲番号ではなく譜面レコードの w[4]（属性を付け直した後。REPORT 6.9 / 4.39）。BGM（XA）は曲番号のまま
+        self.sd_files = [key_volume(bank14_ps1(disc, main[4]), *_vols(disc, main[4])), None, bgm14_ps1(disc, index)]
+        for r in recs[1:3]:
+            if r[4] != main[4] and struct.unpack_from('<2H', disc.exe, SOUND_TAB + 8 * r[4]) != \
+                    struct.unpack_from('<2H', disc.exe, SOUND_TAB + 8 * main[4]):
+                print("pop'n 5 song %d: HYPER/EX record uses another key-sound set (%d vs %d)" % (index, r[4], main[4]))
         self.slot_sd = {}
         for sl, alt_id in ALT_ARR.get(index, {}).items():
             alt_recs = [w for w in disc.recs if w[0] == alt_id]
@@ -321,7 +373,7 @@ class P5(P8):
             else:
                 continue
             bk_off = len(self.sd_files)
-            self.sd_files.extend([bank14_ps1(disc, alt_id), bgm14_ps1(disc, alt_id)])
+            self.sd_files.extend([key_volume(bank14_ps1(disc, aw[4]), *_vols(disc, aw[4])), bgm14_ps1(disc, alt_id)])
             self.slot_sd[sl] = (bk_off, bk_off + 1)
         secs = [convert_chart(n_ev), convert_chart(hy) if hy else None, convert_chart(b5) if b5 else None,
                 convert_chart(ex) if ex else None, convert_chart(n_ev), convert_chart(n_ev)]

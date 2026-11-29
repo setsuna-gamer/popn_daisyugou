@@ -27,6 +27,7 @@ from iso import Iso
 from proto_stage2 import BANK14
 import adpcm
 import charbuild as CB
+import psplayer as PL
 import genrefont as GF
 import songs_pmp as SP
 
@@ -101,6 +102,15 @@ class DiscPMP:
             self.char11_by_c0.setdefault(rec[0], rec)
         self.ver = 15
         self._vblobs, self._vnames, self._vicons, self._char_cache, self._bg_cache = {}, {}, {}, {}, {}
+        self._vnameplates = {}                                # char_id -> 公式ネームプレート（88x32）
+        self.r_np, self.ents_np = self._open_bin('/PSP_GAME/USRDIR/GG_CHARA.BIN')
+        # キャラ名の表（0x5690 から 28 バイト × 84: 文字番号, 名前, u16 立ち絵番号 × 2, ...）。曲の表の番号とは並びが
+        # 違う（MZD が 3 曲で 1 件など）ので、キャラの表（r11[16] / [17]）と共通の番号で引く
+        self.name_by_id = {}
+        for c in range(84):
+            x = struct.unpack_from('<4I', self.o9, 0x5690 + c * 0x1c)
+            if 0 < x[1] < len(self.o9):
+                self.name_by_id.setdefault(x[2] >> 16, _cstr(self.o9, x[1]))
         # Pre-scan PLAYDATA note counts for slot lookup
         self.play_stats = []
         for idx in range(len(self.ents_play)):
@@ -214,6 +224,17 @@ class DiscPMP:
     def char_icon_im(self, cid):
         return self._vicons[cid]
 
+    def char_nameplate_im(self, cid):
+        return self._vnameplates.get(cid)
+
+    def _load_nameplate(self, cid, r11, p):
+        """公式ネームプレート（GG_CHARA.BIN、番号は r11[5] = 1P / r11[6] = 2P、1 始まり）。"""
+        i = r11[5 + p] - 1
+        if 0 < i < len(self.ents_np):
+            d = dec_shade(self._read_bin(self.r_np, self.ents_np[i]))
+            if d[:6] == b'SHTXPS':
+                self._vnameplates[cid] = decode_shtxps(d)
+
     def _alloc_blob(self, blob):
         eid = len(self._vblobs) + 1
         self._vblobs[eid] = blob
@@ -228,9 +249,8 @@ class DiscPMP:
         """Build 1P / 2P pop'n 14 character records for PMP1 song `index`."""
         ptr = struct.unpack_from('<I', self.o12, 0x14 + index * 8)[0]
         _, cidx, c0, _ = struct.unpack_from('<4H', self.o12, ptr)
-        rec9 = struct.unpack_from('<4I6H', self.o9, 0x5690 + cidx * 0x1c)
-        cname = _cstr(self.o9, rec9[1]) if 0 < rec9[1] < len(self.o9) else f'PMP_{index}'
         r11 = self.char11_by_c0[c0]
+        cname = self.name_by_id.get(r11[16]) or self.name_by_id.get(r11[17]) or f'PMP_{index}'
         vbits = (1 << (char_ver - 1)) if 1 <= char_ver <= 14 else 0
 
         cids, recs = [], []
@@ -247,6 +267,7 @@ class DiscPMP:
             port_e = self._alloc_blob(CB.build_portrait_entry(pim, cache_key=f'pmp1_p_{har_i}'))
             iim = self._decode_icon(ico_i)
             self._vicons[cid] = iim
+            self._load_nameplate(cid, r11, p)
             nptr = self._alloc_name(cname)
             rec = bytearray(CB.build_char_record(nptr, vbits, 0, port_e, main_e))
             struct.pack_into('<I', rec, 37 * 4, char_ver)
@@ -275,6 +296,7 @@ class DiscPMP:
                 port_e = self._alloc_blob(CB.build_portrait_entry(pim, cache_key=f'pmp1_p_{har_i}'))
                 iim = self._decode_icon(ico_i)
                 self._vicons[cid] = iim
+                self._load_nameplate(cid, r11, p)
                 nptr = self._alloc_name(cname)
                 rec = bytearray(CB.build_char_record(nptr, 0, 0, port_e, main_e))
                 struct.pack_into('<I', rec, 37 * 4, char_ver)
@@ -741,7 +763,7 @@ def decode_shtxps(dec, opaque=False):
 
 def _pmp1_dance_to_anim_entry(raw_bin, cache_tag):
     """Convert PMP1 GRP2.BIN character dance Shade BIN -> pop'n 14 main anim IMAGE.DAT entry (cached)."""
-    cache_key = f'pmp1_anim_v6_{cache_tag}'
+    cache_key = f'pmp1_anim_v19_{cache_tag}'
     h = hashlib.sha1(('cb_anim_v2:' + cache_key).encode('utf-8')).hexdigest()
     cp = os.path.join(adpcm.CACHE, h + '.img')
     if os.path.exists(cp):
@@ -759,121 +781,83 @@ def _pmp1_dance_to_anim_entry(raw_bin, cache_tag):
     act_ptrs = struct.unpack_from(f'<{n_act}I', dec0, p_act)
     nam_ptrs = struct.unpack_from(f'<{n_act}I', dec0, p_nam)
 
-    # Decode SHTXPS sprites lazily and measure real trimmed bbox area (never trust lr[2]*lr[3]!)
+    # 層を重ねて描く（PMP2 と同じ charbuild.compose_aes_action: 入れ子・不透明度・回転・加算込み）。
+    # 以前は各時刻で一番大きい画像 1 枚だけを使っており、待機が「BEMANI」のロゴの札、踊りや FEVER が背景の帯や
+    # 場面の絵だけになるキャラがあった（REPORT 4.42）。キーフレームの参照は語の位置で、基準はヘッダー +8（= 60
+    # バイト目。PMP2 の AES は 4 バイト目）: compose 側の (p + 2) * 2 に合わせて dec0[base - 4:] を渡す
     im_cache = {}
-    def get_im_info(si):
+    def get_im(si):
         if si not in im_cache:
+            im_cache[si] = None
             if 1 <= si < ng:
                 d = read_sub(si)
                 if d[:6] == b'SHTXPS':
-                    im = decode_shtxps(d)
-                    bb = im.getbbox()
-                    if bb:
-                        bw, bh = bb[2] - bb[0], bb[3] - bb[1]
-                        im_cache[si] = (im, bb, bw * bh, bh)
-                    else:
-                        im_cache[si] = (im, None, 0, 0)
-                    return im_cache[si]
-            im_cache[si] = (None, None, 0, 0)
+                    im_cache[si] = decode_shtxps(d)
         return im_cache[si]
 
-    raw_acts = {}
-    max_area = 0
+    def get_layer_im(gi):
+        # 層の画像番号 rec[5] は 1 始まりで、サブファイル番号より 1 大きい（84 キャラすべてで、1 を引くと画像と層の縦横比が
+        # 95〜100% 一致。PMP2 は引かない）。以前は引かず、胴と脚の画像が入れ替わって引き伸ばされていた（g177 等）
+        return get_im(gi - 1)
+
+    raw_acts, acts_by_idx = {}, []
     for ai in range(n_act):
         nm = _cstr(dec0, nam_ptrs[ai]).lower() if nam_ptrs[ai] else ''
         ap = act_ptrs[ai]
-        if not nm or not ap:
-            continue
         layers = []
         pos = ap
-        while pos + 2 <= len(dec0):
+        while ap and pos + 2 <= len(dec0):
             v = struct.unpack_from('<H', dec0, pos)[0]
             if v == 0xffff:
                 break
             pos += 2
             lo = p_lay + (v - 1) * 2
             if lo + 34 <= len(dec0):
-                lr = struct.unpack_from('<17H', dec0, lo)
-                img_i, t0, t1 = lr[5], lr[11], lr[12]
-                if 1 <= img_i < ng and t1 > t0:
-                    im, bb, area, bh = get_im_info(img_i)
-                    if im is not None and area > 0:
-                        if area > max_area:
-                            max_area = area
-                        layers.append((t0, t1, area, bh, img_i))
-        if layers:
+                layers.append(CB.aes_layer(dec0, lo))
+        acts_by_idx.append(layers)
+        if nm and layers:
             raw_acts[nm] = layers
+    base = struct.unpack_from('<I', dec0, 8)[0]
+    trk = dec0[base - 4:]
+    trk_lim = p_lay - (base - 4)
 
-    # Only keep full body-sized frames (exclude tiny hand/effect/sparkle fragments like 30x24!)
-    min_body_area = max(1500, int(max_area * 0.25))
-    act_seqs = {}
-    for nm, layers in raw_acts.items():
-        body = [x for x in layers if x[2] >= min_body_area and x[3] >= 55]
-        if not body:
+    rendered = {}
+    def get_rendered(nm):
+        if nm not in rendered:
+            rendered[nm] = CB.compose_aes_action(trk, trk_lim, raw_acts[nm], get_layer_im, max_frames=5, actions=acts_by_idx)
+        return rendered[nm]
+
+    wanted = PL.SLOTS
+    # 純正と同じ層の形式へ（滑らか。REPORT 4.47）。入らないときだけ、下のコマを焼き込む方式
+    names = PL.slot_actions(raw_acts, lambda nm: bool(get_rendered(nm)))
+    if names:
+        out = PL.build_entry_layers(trk, trk_lim, raw_acts, acts_by_idx, get_layer_im, names, label=cache_key)
+        if out:
+            os.makedirs(adpcm.CACHE, exist_ok=True)
+            open(cp, 'wb').write(out)
+            return out
+
+    frames, actions14, fidx_cache = [], [], {}
+    for slot, cands in enumerate(wanted):
+        chosen = next((c for c in cands if c in raw_acts and get_rendered(c)), None)
+        if chosen is None:
+            chosen = next((nm for nm in raw_acts if get_rendered(nm)), None)
+        if chosen is None:
+            actions14.append([])
             continue
-        by_t0 = {}
-        for t0, t1, area, bh, img_i in body:
-            if t0 not in by_t0 or area > by_t0[t0][0]:
-                by_t0[t0] = (area, img_i, max(2, t1 - t0))
-        seq = [(img_i, dur) for _, (_, img_i, dur) in sorted(by_t0.items())]
-        if len(seq) > 8:
-            seq = seq[:8]
-        act_seqs[nm] = seq
-
-    # Map PMP1 action names to pop'n 14's 10 actions:
-    # 0=WAIT, 1=GREAT, 2=FEVER, 3=GOOD, 4=BAD, 5=DANCE, 6=WIN, 7=LOSE, 8=WIN2, 9=LOSE2
-    wanted = [
-        ('neu', 'stand'),
-        ('gre', 'neu'),
-        ('fev', 'gre', 'neu'),
-        ('goo', 'neu'),
-        ('mis', 'los', 'neu'),
-        ('jam1', 'jam2', 'fev', 'neu'),
-        ('win1', 'win', 'fev', 'neu'),
-        ('los', 'mis', 'neu'),
-        ('win2', 'win1', 'fev', 'neu'),
-        ('los_loop', 'los', 'mis', 'neu'),
-    ]
-    used_imgs = []
-    img_to_fidx = {}
-    actions14 = []
-    for cands in wanted:
-        seq = None
-        for c in cands:
-            if c in act_seqs:
-                seq = act_seqs[c]
-                break
-        if not seq:
-            seq = next(iter(act_seqs.values()), [(1, 16)])
-        a14 = []
-        for img_i, dur in seq:
-            if img_i not in img_to_fidx:
-                img_to_fidx[img_i] = len(used_imgs)
-                used_imgs.append(img_i)
-            a14.append((img_to_fidx[img_i], min(dur, 24), 64, 246))
-        actions14.append(a14)
-
-    # Trim transparent margins & upscale PSP (0.75x) -> PS2 scale (~1.33x, capped to 145x205) so characters match native PS2 size
-    PSP_TO_PS2 = 4.0 / 3.0
-    frames = []
-    for img_i in used_imgs:
-        im, bb, _, _ = get_im_info(img_i)
-        if im is None:
-            im = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
-            bb = None
-        if bb:
-            bot_pad = im.height - bb[3]
-            spr = im.crop(bb)
-        else:
-            bot_pad = 0
-            spr = im
-        sc = min(PSP_TO_PS2, 145.0 / max(1, spr.width), 205.0 / max(1, spr.height))
-        nw, nh = max(4, int(round(spr.width * sc))), max(4, int(round(spr.height * sc)))
-        if (nw, nh) != spr.size:
-            spr = spr.resize((nw, nh), Image.LANCZOS)
-        frames.append((spr, nw // 2, nh + int(round(min(bot_pad, 24) * sc * 0.4))))
-
-    return CB.build_anim_entry(frames, actions14, max_pages=3, cache_key=cache_key)
+        if chosen not in fidx_cache:
+            seq = []
+            for im, ax, ay, dur in get_rendered(chosen):
+                seq.append((len(frames), dur, 64, CB.PSP_FOOT_Y))
+                frames.append((im, ax, ay))
+            fidx_cache[chosen] = seq
+        actions14.append(fidx_cache[chosen])
+    if not frames:
+        im = next((get_im(i) for i in range(1, ng) if get_im(i) is not None), None) or Image.new('RGBA', (64, 64))
+        frames = [(im, im.width // 2, im.height)]
+        actions14 = [[(0, 16, 64, CB.PSP_FOOT_Y)] for _ in range(10)]
+    frames = CB.crop_psp_frames(frames)
+    return CB.build_anim_entry(frames, actions14, max_pages=6, cache_key=cache_key)
 
 
 def decode_banner(raw):

@@ -13,6 +13,23 @@ from pak import pack
 from ps1lz import unpack
 import tim
 import charbuild as CB
+import ps1anim
+
+# PS1 pop'n 6 の本物のキャラアニメ（ps1anim, REPORT 4.34）がある担当キャラ: 静止画ヒント -> AE キー
+PS1_AE = {('p6', 705): 'PEP', ('p6', 723): 'RLY', ('p6', 729): 'Y6S', ('p6', 689): '6MM',
+          ('p5', 536): 'KIK', ('p5', 529): 'PNO', ('p5', 530): 'JSC', ('p5', 531): 'MEB'}
+# pop'n 5 のキャラ画像バンク（POPDATA のファイル番号。立ち絵ヒント #p5 と色の分布で照合し目視で確認、REPORT 4.37）
+P5_BANKS = {518: 46, 526: 28, 541: 40, 503: 24, 537: 98, 538: 100, 496: 122, 527: 14}
+# pop'n 1〜4 のアニメ・AE キャラをまとめる仮想ソースの番号。proto_stage3 は IMAGE エントリを (source.ver, 番号) で
+# 移植・記録するので、実在の作品番号（1〜20）や他の仮想ソース（50 / 60 / 70）と重ねないこと
+# （以前は 7 で pop'n 7 と重なり、ラテンのオプション画面がアップルキッドなど別の立ち絵になった）
+OLD_SRC_VER = 71
+# pop'n 6 の曲のキャラで、静止画の代わりに使う本物のアニメ: (曲) -> ('old', 作品, キャラ番号) / ('ae', AE キー)
+P6_SONG_ANIM = {(6, 108): ('old', 4, 7),      # ストリート / Flapper: ジュン＆シンゴ（pop'n 4 のアニメ）
+                (6, 22): ('ae', 'SAZ')}        # サザエサン: ミミ（pop'n 6 の専用アニメ AE_SAZ_A）
+# PS1 pop'n 1 の本物のキャラアニメ（ps1old, REPORT 4.35）:
+#   静止画ヒント -> (1P バンク, 2P バンク, アクション表 VA, 立ち絵に使うフレーム)
+PS1_OLD_P1 = {('p6', 817): (140, 163, 0x80077ec4, 12)}   # ドン・モミー（12 = ソンブレロでギター）
 
 
 # Canonical character mapping for imported PS1 songs:
@@ -27,9 +44,9 @@ PS1_SONG_CHAR = {
     (6,  15): (['ROLLY'],                          'ローリィ',    ('p6', (723, 724), (1481, 1482))),  # カントリー / Over the hill
     (6,  18): (['YARD'],                           'ヤード６世',  ('p6', (729, 730), (1487, 1488))),  # スコティッシュ / Bubble Bagpipe Hour
     (6,  22): (['MIMI_6'],                         'ミミ',        ('p6', (689, 690), (1447, 1448))),  # サザエサン
-    (6,  23): (['NYAMI_6A', 'NYAMI_6', 'NYAMI'],   'ニャミ',      ('p6', (737, 738), (1495, 1496))),  # 暴れん坊将軍
+    (6,  23): (['NYAMI_6A', 'NYAMI_6', 'NYAMI'],   'ニャミ',      ('p6', (737, 738), None)),  # 暴れん坊将軍
     (6,  99): (['CHR_SHARK_CSA', 'SHARK_C9A', 'SHARK'], 'シャーク', None),                             # ＵＳハードロック / BONANZA
-    (6, 108): (['JYUN'],                           'ジュン＆シンゴ', ('p6', (841, 842), (1599, 1600))), # ストリート / Flapper
+    (6, 108): (['JYUN'],                           'ジュン＆シンゴ', ('p6', (841, 842), (1561, 1562))), # ストリート / Flapper
     (6, 109): (['ASH71', 'ASH5', 'ASH4', 'アッシュ'], 'アッシュ',   None),                             # パワーフォーク７ / Shake!
 
     # ---- pop'n 5 (26 songs) ----
@@ -63,13 +80,13 @@ PS1_SONG_CHAR = {
     # ---- pop'n 4 (16 songs) ----
     (4,   1): (['RIE5', 'RIE7', 'RIE_9'],          'リエちゃん',  None),              # コケティッシュ / 恋は天然
     (4,   2): (['ELLE_4A', 'ELLE_8A', 'ELLE'],     'エル',        None),              # スーパーユーロ / WE TWO ARE ONE
-    (4,   3): (['JYUN'],                           'ジュン＆シンゴ', ('p6', (841, 842), (1599, 1600))), # ティーンフォーク / 時代を変えてくTeenage
+    (4,   3): (['JYUN'],                           'ジュン＆シンゴ', ('p6', (841, 842), (1561, 1562))), # ティーンフォーク / 時代を変えてくTeenage
     (4,   4): (['CHR_MARY_2A', 'MARY_7A', 'MARY1'], 'マリィ',     None),              # ドゥーアップ / Joy!
     (4,   6): (['MIMI_5', 'MIMI'],                 'マユミ',      None),              # オキナワ / 夢添うてぃ (PS1 pop'n 4専用: マユミ)
     (4,   7): (['PAL'],                            'パル',        None),              # アナログテクノ / ELECTRONISM
     (4,  13): (['CHR_KING_6A', 'KING1', 'KING'],   'キング',      None),              # パッション / 今宵Lover's Day
     (4,  14): (['SANAE_5', 'SAN4', 'SANA'],        'タロウ＆おコン', None),           # カラオケ / 愛言葉 (PS1 pop'n 4専用: タロウ＆おコン)
-    (4,  16): (['NK2000'],                         'NK2000',      ('p6', (835, 836), (1593, 1594))),  # カヨウハウス / Nanja-Nai
+    (4,  16): (['NK2000'],                         'NK2000',      ('p6', (835, 836), (1555, 1556))),  # カヨウハウス / Nanja-Nai
     (4,  26): (['JUDY_5', 'JUDY1', 'JUDY'],        'ジェニファー', None),             # ブギー / VIVA La HOT LOVE!! (PS1 pop'n 3/4専用: ジェニファー)
     (4,  27): (['HOSE_5', 'PEPE1', 'SALS'],        'ファニータ',  None),              # メレンゲ / ENAMORADA (PS1 pop'n 4専用: ファニータ)
     (4,  36): (['JUDY_5', 'JUDY1', 'JUDY'],        'ダイヤ',      None),              # ユーロダンス / Bit of Love (PS1 pop'n 3専用: ダイヤ)
@@ -102,15 +119,15 @@ PS1_SONG_CHAR = {
     (3,  43): (['OLIVE_1', 'OLIVE_5', 'MARY_7'],   'ミセス・ウィルソン', None),       # アーバンポップ / Prism Heart (PS1 pop'n 2/3専用: ミセス・ウィルソン)
 
     # ---- pop'n 2 (13 songs) ----
-    (2,   2): (['DAMI'],                           'ダミやん',    ('p6', (821, 822), (1579, 1580))),  # ヘヴィメタル / I'm on fire
+    (2,   2): (['DAMI'],                           'ダミやん',    ('p6', (821, 822), (1541, 1542))),  # ヘヴィメタル / I'm on fire
     (2,   4): (['RIE5', 'RIE7', 'RIE_9'],          'リエちゃん',  None),              # ガーリィ / Love Is Strong To The Sky
-    (2,   7): (['KARLI'],                          'カーリー',    ('p6', (813, 814), (1571, 1572))),  # マサラ / すてきなタブーラ
+    (2,   7): (['KARLI'],                          'カーリー',    ('p6', (813, 814), (1533, 1534))),  # マサラ / すてきなタブーラ
     (2,   8): (['KRAFT_1A', 'KRAFT_1'],            'クラフト？',  None),              # ポップラップ / Smile The Night Away
-    (2,   9): (['CHAMEL'],                         'シャメル',    ('p6', (825, 826), (1583, 1584))),  # ユーロクイーン / what i want (EURO MIX)
+    (2,   9): (['CHAMEL'],                         'シャメル',    ('p6', (825, 826), (1545, 1546))),  # ユーロクイーン / what i want (EURO MIX)
     (2,  11): (['SANAE_5A', 'SANAE_5', 'SANA'],    'さなえちゃん', None),             # メロウ / 光の季節
     (2,  16): (['SYLVESTER_CSA', 'SYLVESTER'],     'シルベスター', None),             # フュージョン / CROSSOVER 12
-    (2,  21): (['DON_MOMMY'],                      'ドン・モミー', ('p6', (817, 818), (1575, 1576))), # ラテン / El Pais del sol
-    (2,  28): (['CHAMEL'],                         'シャメル',    ('p6', (825, 826), (1583, 1584))),  # ディスコクイーン / what i want
+    (2,  21): (['DON_MOMMY'],                      'ドン・モミー', ('p6', (817, 818), (1537, 1538))), # ラテン / El Pais del sol
+    (2,  28): (['CHAMEL'],                         'シャメル',    ('p6', (825, 826), (1545, 1546))),  # ディスコクイーン / what i want
     (2,  31): (['SANAE_5', 'SAN4', 'SANA'],        'さなえちゃん', None),             # ボーナストラック / すれちがう二人
     (2,  32): (['RAVE_4A', 'RAVE1', 'RAVE'],       'レイヴガール', None),             # レイヴ / e-motion
     (2,  37): (['OLIVE_1A', 'OLIVE_1', 'OLIVE_5'], 'オリビア',    None),              # カリブ / 麗しのカーディガン
@@ -119,14 +136,14 @@ PS1_SONG_CHAR = {
     # ---- pop'n 1 (19 songs, standalone fallback) ----
     (1,   0): (['RIE5', 'RIE7', 'RIE_9'],          'リエちゃん',  None),              # ポップス / I REALLY WANT TO HURT YOU
     (1,   1): (['CHR_JAM_1A', 'CHR_JAM_10A', 'FAT'], 'アンクル・ジャム', None),       # ラップ / YOUNG DREAM
-    (1,   2): (['DON_MOMMY'],                      'ドン・モミー', ('p6', (817, 818), (1575, 1576))), # ラテン / El Pais del sol
+    (1,   2): (['DON_MOMMY'],                      'ドン・モミー', ('p6', (817, 818), (1537, 1538))), # ラテン / El Pais del sol
     (1,   3): (['CHR_SHOLLKEE_5A', 'SHOLLKEE1'],   'ショルキー',  None),              # Ｊ－テクノ / Quick Master
     (1,   4): (['CHR_DINO_1A', 'DINO1'],           'ディーノ',    None),              # ファンタジー / monde des songe
     (1,   5): (['KRAFT_1A', 'KRAFT_1'],            'クラフト？',  None),              # テクノポップ / Electronic Fill
     (1,   6): (['JUDY_5', 'JUDY1', 'JUDY'],        'ジュディ',    None),              # ダンス / Hi-Tekno
     (1,   7): (['OLIVE_1A', 'OLIVE_1', 'OLIVE_5'], 'オリビア',    None),              # レゲエ / BABY, I'M YOURS
     (1,   8): (['TORU_1A', 'CHR_TORU_1A', 'TORU_1'], '神風トオル', None),             # アニメヒーロー / The theme of GAMBLER Z
-    (1,   9): (['CHAMEL'],                         'シャメル',    ('p6', (825, 826), (1583, 1584))),  # ディスコクイーン / what i want
+    (1,   9): (['CHAMEL'],                         'シャメル',    ('p6', (825, 826), (1545, 1546))),  # ディスコクイーン / what i want
     (1,  10): (['CHARLY_1', 'JOHN', 'TORU_1'],     'チャーリィ',  None),              # スパイ / SPICY PIECE
     (1,  11): (['BAMB1', 'BAMB'],                  'バンブー',    None),              # ディスコキング / FUNKY TOWN '75
     (1,  12): (['SANAE_5', 'SAN4', 'SANA'],        'さなえちゃん', None),             # ボーナストラック / すれちがう二人
@@ -162,14 +179,21 @@ class PS1CharSource:
     def char_nameplate_im(self, cid):
         return self._vnameplates.get(cid)
 
-    def build_from_portrait(self, cid, name, pim, ver, is_cs=False, np_im=None, ico_im=None):
+    def build_from_portrait(self, cid, name, pim, ver, is_cs=False, np_im=None, ico_im=None, bust=False, ae=None,
+                            main_entry=None):
+        """bust: the art is cut off at the bottom (pop'n 6), so it stays on the lower edge of the play box.
+        ae: (Disc6, アーカイブ番号) — PS1 pop'n 6 の本物のアニメを本体シートにする（静止画の変形の代わり）。
+        main_entry: 作成済みの本体シート（アクション枠 j = ポインタ j）。"""
         if cid in self._cache:
             return self._cache[cid]
         # Crop transparent margin from portrait for clean play-screen sprite
         bb = pim.getbbox()
         spr = pim.crop(bb) if bb else pim
-        sc = min(145.0 / max(1, spr.width), 175.0 / max(1, spr.height))
-        w0, h0 = max(4, int(round(spr.width * sc))), max(4, int(round(spr.height * sc)))
+        # The play box is 128 wide and the 512x448 screen shows pixels 7/6 wide: narrow the square-pixel
+        # PS1 art by 6/7 and keep it (squashed frame included) inside the box.
+        wr = spr.width * 6.0 / 7.0
+        sc = min(120.0 / max(1, wr), 175.0 / max(1, spr.height))
+        w0, h0 = max(4, int(round(wr * sc))), max(4, int(round(spr.height * sc)))
         f_norm = spr.resize((w0, h0), Image.LANCZOS)
         f_sq = spr.resize((max(4, int(w0 * 1.06)), max(4, int(h0 * 0.93))), Image.LANCZOS)
         f_st = spr.resize((max(4, int(w0 * 0.95)), max(4, int(h0 * 1.05))), Image.LANCZOS)
@@ -183,12 +207,28 @@ class PS1CharSource:
         act_hop = [(1, 6, 64, 246), (2, 8, 64, 236), (0, 8, 64, 246)]
         act_fev = [(1, 5, 64, 246), (2, 7, 64, 228), (0, 6, 64, 246)]
         act_bad = [(1, 12, 60, 248), (1, 12, 68, 248)]
-        actions = [act_wait, act_hop, act_fev, act_wait, act_bad, act_fev, act_fev, act_bad, act_fev, act_bad]
+        if bust:   # no hopping (the cut edge would float): squash / stretch / sway on the box's lower edge
+            act_wait = [(0, 14, 64, 256), (1, 14, 64, 256)]
+            act_hop = [(1, 6, 64, 256), (2, 8, 64, 256), (0, 8, 64, 256)]
+            act_fev = [(1, 5, 64, 256), (2, 7, 64, 256), (0, 6, 64, 256)]
+            act_bad = [(0, 12, 61, 256), (0, 12, 67, 256)]
+        # 枠: 0 FEVER, 1 GOOD, 2 GREAT, 3・4 おじゃま, 5 負け, 6 BAD, 7 通常, 8 勝ち, 9 FEVER 勝ち（REPORT 4.47）
+        actions = [act_fev, act_hop, act_hop, act_fev, act_fev, act_bad, act_bad, act_wait, act_fev, act_fev]
 
         main_e = len(self._vblobs) + 1
-        self._vblobs[main_e] = CB.build_anim_entry(frames, actions, max_pages=1, cache_key=f'ps1_a_{self.ver}_{cid}')
+        slots = None
+        if main_entry is not None:
+            self._vblobs[main_e] = main_entry
+        elif ae is not None:
+            a = ps1anim.parse(*ae)
+            self._vblobs[main_e] = ps1anim.build_entry(a, 'p6_%d' % ae[1])
+            slots = ps1anim.action_slots(a)
+        else:
+            self._vblobs[main_e] = CB.build_anim_entry(frames, actions, max_pages=1, cache_key=f'ps1_a3_{self.ver}_{cid}')
         port_e = len(self._vblobs) + 1
-        self._vblobs[port_e] = CB.build_portrait_entry(pim, cache_key=f'ps1_p_{self.ver}_{cid}')
+        # キャッシュ名は絵ごとに変える（pop'n 1 の絵に差し替えたキャラが古い立ち絵のままにならないように）
+        p_key = f'ps1_p_{self.ver}_{cid}' + ('_p1e' if main_entry is not None else '')
+        self._vblobs[port_e] = CB.build_portrait_entry(pim, cache_key=p_key)
         # 32x32 icon (official if supplied, else face/upper-body crop)
         if ico_im is not None:
             ico = ico_im.convert('RGBA').resize((32, 32), Image.LANCZOS)
@@ -202,7 +242,11 @@ class PS1CharSource:
         nptr = len(self._vnames) + 1
         self._vnames[nptr] = name.encode('cp932', 'replace')
         vbits = (1 << (ver - 1)) | (0x4000 if is_cs else 0)
-        rec = CB.build_char_record(nptr, vbits, 0, port_e, main_e)
+        rec = bytearray(CB.build_char_record(nptr, vbits, 0, port_e, main_e))
+        if slots:                                # 語 14+2j = アクション枠 j に使うアクション番号
+            for j, ai in enumerate(slots):
+                struct.pack_into('<I', rec, (14 + 2 * j) * 4, ai)
+        rec = bytes(rec)
         self._cache[cid] = rec
         return rec
 
@@ -243,6 +287,14 @@ def _load_p5_nameplate(disc5, np_idx):
     return Image.fromarray(arr, 'RGBA')
 
 
+def _p5_bank(disc5, fi):
+    """pop'n 5 のキャラ画像バンク（パックの 1 個目、ps1old.Bank 形式）。"""
+    import ps1old
+    _, es = pack(disc5.files[fi])
+    _, o, z = es[0]
+    return ps1old.Bank(disc5.files[fi][o:o + z])
+
+
 def _load_p5_portrait(disc5, file_idx):
     b = disc5.files[file_idx]
     _, es = pack(b)
@@ -270,6 +322,51 @@ def _load_p6_keyed_tim(disc6, file_idx):
     return Image.fromarray(arr, 'RGBA')
 
 
+# pop'n 6 のキャラセレクトのアイコン（POPDATA #1303..#1401、48x96 = 1P の上に 2P、緑が透明）。#1441 以降の丸い絵は
+# 選択バッジなので使わない。 (仮想ソース, キャラ番号) -> (ファイル, 0 = 1P / 1 = 2P)
+P6_ICON = {
+    (60, 6001): (1329, 0), (60, 6002): (1329, 1), (71, 40046): (1372, 0),
+    (6, 2705): (1373, 0), (6, 2706): (1373, 1), (6, 2723): (1382, 0), (6, 2724): (1382, 1),
+    (6, 2729): (1399, 0), (6, 2730): (1399, 1),
+    # pop'n 1〜5 のキャラのうち、pop'n 6 に同じ衣装のアイコンがあるもの
+    (5, 1526): (1368, 0), (5, 1541): (1379, 0), (5, 1503): (1338, 0), (5, 1496): (1319, 0),
+    (5, 1531): (1362, 0), (5, 11531): (1362, 1), (5, 1529): (1376, 0), (5, 11529): (1376, 1),
+    (5, 1530): (1355, 0), (5, 11530): (1355, 1), (5, 1536): (1357, 0), (5, 11536): (1357, 1),
+    (71, 34006): (1346, 0), (71, 34007): (1356, 0), (71, 34009): (1322, 0), (71, 33002): (1312, 0),
+    (71, 33009): (1314, 0), (71, 33013): (1324, 0), (71, 33025): (1316, 0), (71, 32026): (1333, 0),
+    (71, 32002): (1344, 0), (71, 32011): (1309, 0), (71, 31012): (1306, 0), (71, 31013): (1324, 0),
+}
+
+
+def apply_p6_icons(chars, iso6_path):
+    """PS1 変換キャラのアイコンを pop'n 6 の正規のものに差し替える。chars: (キー, 記録, ソース) の列。"""
+    import numpy as np
+    import popn6
+    disc = popn6.Disc6.get(iso6_path)
+    n = 0
+    for (ver, cid), _, src in chars:
+        if (ver, cid) not in P6_ICON or not hasattr(src, '_vicons'):
+            continue
+        fi, k = P6_ICON[ver, cid]
+        b = disc.files[fi]
+        _, es = pack(b)
+        ch = b[es[0][1]:es[0][1] + es[0][2]]
+        if ch[:4] != b'\x10\0\0\0':
+            _, ch = unpack(ch)
+        a = np.array(tim.decode(ch).convert('RGBA').crop((0, 48 * k, 48, 48 * k + 48)))
+        a[(a[..., 0] < 24) & (a[..., 1] > 200) & (a[..., 2] < 24)] = 0          # 抜き色の緑
+        im = Image.fromarray(a, 'RGBA')
+        im = im.crop(im.getbbox())
+        sc = min(1.0, 32.0 / max(im.size))
+        if sc < 1.0:
+            im = im.resize((max(1, round(im.width * sc)), max(1, round(im.height * sc))), Image.LANCZOS)
+        out = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+        out.alpha_composite(im, ((32 - im.width) // 2, (32 - im.height) // 2))
+        src._vicons[cid] = out
+        n += 1
+    print("pop'n 6 official icons: %d characters" % n)
+
+
 def extra_ps1_mimi_nyami(iso5_path=None, iso6_path=None):
     """Build PS1 pop'n 5 Nyami (#527 + nameplate #552[35]) and pop'n 6 Mimi (#689/690 + icons #1447/1448).
     Returns [(src, cids, recs, debut_ver), ...]."""
@@ -280,7 +377,9 @@ def extra_ps1_mimi_nyami(iso5_path=None, iso6_path=None):
         vsrc5 = PS1CharSource(50)  # distinct ver key from song-matched PS1CharSource(5)
         pim = _load_p5_portrait(d5, 527)
         np_im = _load_p5_nameplate(d5, 35)
-        rec = vsrc5.build_from_portrait(5001, 'ニャミ', pim, 5, is_cs=False, np_im=np_im)
+        import ps1old
+        main = ps1old.anim_entry_groups(_p5_bank(d5, P5_BANKS[527]), 'p5_%d' % P5_BANKS[527])
+        rec = vsrc5.build_from_portrait(5001, 'ニャミ', pim, 5, is_cs=False, np_im=np_im, main_entry=main)
         out.append((vsrc5, (5001,), [rec], 5))
     if iso6_path:
         import popn6
@@ -291,7 +390,8 @@ def extra_ps1_mimi_nyami(iso5_path=None, iso6_path=None):
             cid = 6001 + idx_p
             pim = _load_p6_keyed_tim(d6, p_fi)
             iim = _load_p6_keyed_tim(d6, i_fi)
-            rec = vsrc6.build_from_portrait(cid, 'ミミ', pim, 6, is_cs=False, ico_im=iim)
+            rec = vsrc6.build_from_portrait(cid, 'ミミ', pim, 6, is_cs=False, ico_im=iim, bust=True,
+                                            ae=(d6, ps1anim.AE_FILES['6MM'][idx_p]))
             cids.append(cid); recs.append(rec)
         out.append((vsrc6, tuple(cids), recs, 6))
     return out
@@ -429,8 +529,40 @@ def _index_ps2_all_chars(songs):
     return ps2_by_name
 
 
-def assign_ps1_chars(songs):
-    """Replace stand-in MZD characters & BGs on PS1 songs (ver 1..6) with authentic PS2/PS1 assets."""
+def _genre_key(g):
+    import unicodedata
+    return unicodedata.normalize('NFKC', g).replace(' ', '').upper()
+
+
+def _debut(v, idx, old_discs):
+    """pop'n v の曲 idx が以前の作品（1〜v-1、手元にあるもの）にあれば、その最初の作品と曲番号。"""
+    import importlib
+    g = _genre_key(importlib.import_module('songs%d' % v).GENRE[idx])
+    for u in range(1, v):
+        if old_discs.get(u) is None:
+            continue
+        for j, gu in importlib.import_module('songs%d' % u).GENRE.items():
+            if _genre_key(gu) == g:
+                return u, j
+    return v, idx
+
+
+def assign_ps1_chars(songs, iso1=None, old_isos=None):
+    """Replace stand-in MZD characters & BGs on PS1 songs (ver 1..6) with authentic PS2/PS1 assets.
+    iso1: pop'n 1 のディスク（ドン・モミー等の本物のアニメ元。曲を取り込まなくても使う）。
+    old_isos: {1..4: ディスクのパス}。pop'n 1〜4 の曲は初出ディスクの担当キャラ（本物のアニメ）にする。"""
+    import ps1old as ps1old_m
+    disc1 = None
+    if iso1:
+        import popn1
+        disc1 = popn1.Disc1.get(iso1) if hasattr(popn1.Disc1, 'get') else popn1.Disc1(iso1)
+    old_discs = {}
+    for v, path in (old_isos or {}).items():
+        if path:
+            import importlib
+            mod = importlib.import_module('popn%d' % v)
+            cls = getattr(mod, 'Disc%d' % v)
+            old_discs[v] = ps1old_m.DiscChars(v, cls.get(path) if hasattr(cls, 'get') else cls(path))
     ps2_by_name = _index_ps2_all_chars(songs)
     # Prefer non-LNG entries first when matching by prefix
     ps2_keys = sorted(ps2_by_name.keys(), key=lambda k: ('_LNG' in k, len(k), k))
@@ -501,6 +633,59 @@ def assign_ps1_chars(songs):
             continue
         prefixes, cname, hint = spec
         hit = find_ps2(prefixes)
+        ov = P6_SONG_ANIM.get((s.ver, s.index))
+        if ov is not None and (ov[0] == 'ae' and disc6_ref is not None or ov[0] == 'old' and old_discs.get(ov[1])):
+            vsrc = ps1_sources.setdefault('old', PS1CharSource(OLD_SRC_VER))
+            if ov[0] == 'old':
+                dc = old_discs[ov[1]]; cid = ov[2]; key = 30000 + ov[1] * 1000 + cid
+                if key not in vsrc._cache:
+                    name, plate = dc.nameplate(cid)
+                    acts = dc.actions(cid)
+                    main = ps1old_m.anim_entry(dc.bank(cid), acts, 'p%d_%d' % (ov[1], cid), ps1old_m.SLOTS[ov[1]])
+                    pf = ps1old_m.portrait_frame(acts, ps1old_m.SLOTS[ov[1]])
+                    vsrc.build_from_portrait(key, name or cname, ps1old_m.fit(dc.bank(cid).image(pf), ps1old_m.fit_scale(dc.bank(cid), dc.actions(cid), ps1old_m.SLOTS[ov[1]])), ov[1],
+                                             np_im=plate, main_entry=main)
+            else:
+                fi = ps1anim.AE_FILES.get(ov[1], (46, 46))[0]
+                key = 40000 + fi
+                if key not in vsrc._cache:
+                    p_fi = hint[1][0] if hint and hint[0] == 'p6' else 689
+                    vsrc.build_from_portrait(key, cname, _load_p6_keyed_tim(disc6_ref, p_fi), 6, bust=True,
+                                             ae=(disc6_ref, fi))
+            s.char_src, s.char_ids, s.chars = vsrc, (key, key), [vsrc._cache[key]] * 2
+            s.char_ver = s.ver
+            built_ps1 += 1
+            if not has_native_bg:
+                if hit:
+                    s.bg_src, s.bg = hit[3], hit[4]
+                    bg_ps2_match += 1
+                else:
+                    bg_fallback += 1
+            continue
+        # pop'n 1〜4 の曲: その曲の初出ディスクの担当キャラを、本物のアニメ・公式ネームプレートで作る
+        # （手書きの PS1_SONG_CHAR は PS2 の代用キャラや誤りを含むため。REPORT 4.36）
+        if s.ver in (1, 2, 3, 4) and old_discs.get(s.ver) is not None:
+            u, idx_u = _debut(s.ver, s.index, old_discs)
+            dc = old_discs[u]
+            cid = ps1old_m.song_char(u, dc.disc, idx_u)
+            key = 30000 + u * 1000 + cid
+            vsrc = ps1_sources.setdefault('old', PS1CharSource(OLD_SRC_VER))
+            if key not in vsrc._cache:
+                acts = dc.actions(cid)
+                name, plate = dc.nameplate(cid)
+                main = ps1old_m.anim_entry(dc.bank(cid), acts, 'p%d_%d' % (u, cid), ps1old_m.SLOTS[u])
+                pim = ps1old_m.fit(dc.bank(cid).image(ps1old_m.portrait_frame(acts, ps1old_m.SLOTS[u])), ps1old_m.fit_scale(dc.bank(cid), acts, ps1old_m.SLOTS[u]))
+                vsrc.build_from_portrait(key, name or cname, pim, u, np_im=plate, main_entry=main)
+            s.char_src, s.char_ids, s.chars = vsrc, (key, key), [vsrc._cache[key]] * 2
+            s.char_ver = u
+            built_ps1 += 1
+            if not has_native_bg:
+                if hit:
+                    s.bg_src, s.bg = hit[3], hit[4]
+                    bg_ps2_match += 1
+                else:
+                    bg_fallback += 1
+            continue
         if hit:
             s.char_src, s.char_ids, s.chars, h_bg_src, h_bg = hit
             matched_ps2 += 1
@@ -514,10 +699,23 @@ def assign_ps1_chars(songs):
             pim = _load_p5_portrait(d5, hint[1])
             np_im = _load_p5_nameplate(d5, hint[2]) if len(hint) >= 3 else None
             cid = 1000 + hint[1]
-            rec = vsrc.build_from_portrait(cid, cname, pim, s.ver, is_cs=False, np_im=np_im)
+            ae_key = PS1_AE.get(('p5', hint[1]))
+            if ae_key and disc6_ref is not None:       # pop'n 6 にこのキャラの本物のアニメ（1P / 2P）がある
+                cids = (cid, cid + 10000)
+                recs = [vsrc.build_from_portrait(c, cname, pim, s.ver, is_cs=False, np_im=np_im,
+                                                 ae=(disc6_ref, ps1anim.AE_FILES[ae_key][k]))
+                        for k, c in enumerate(cids)]
+            elif hint[1] in P5_BANKS:                  # pop'n 5 のフレーム画像（アクション表なし: 推定の組み立て）
+                cids = (cid, cid)
+                bank = _p5_bank(d5, P5_BANKS[hint[1]])
+                main = ps1old_m.anim_entry_groups(bank, 'p5_%d' % P5_BANKS[hint[1]])
+                recs = [vsrc.build_from_portrait(cid, cname, pim, s.ver, is_cs=False, np_im=np_im, main_entry=main)] * 2
+            else:
+                cids = (cid, cid)
+                recs = [vsrc.build_from_portrait(cid, cname, pim, s.ver, is_cs=False, np_im=np_im)] * 2
             s.char_src = vsrc
-            s.char_ids = (cid, cid)
-            s.chars = [rec, rec]
+            s.char_ids = cids
+            s.chars = recs
             s.char_ver = s.ver
             built_ps1 += 1
             if not has_native_bg:
@@ -528,11 +726,22 @@ def assign_ps1_chars(songs):
             vsrc = ps1_sources.setdefault(6, PS1CharSource(6))
             p_fis, i_fis = hint[1], hint[2]
             cids, recs = [], []
-            for p_fi, i_fi in zip(p_fis, i_fis):
+            ae_key = PS1_AE.get(('p6', p_fis[0]))
+            old = PS1_OLD_P1.get(('p6', p_fis[0])) if disc1 is not None else None
+            for k, (p_fi, i_fi) in enumerate(zip(p_fis, i_fis or (None, None))):
                 cid = 2000 + p_fi
                 pim = _load_p6_keyed_tim(d6, p_fi)
-                iim = _load_p6_keyed_tim(d6, i_fi)
-                recs.append(vsrc.build_from_portrait(cid, cname, pim, s.ver, is_cs=False, ico_im=iim))
+                iim = _load_p6_keyed_tim(d6, i_fi) if i_fi else None   # None: icon cropped from the portrait
+                ae = (d6, ps1anim.AE_FILES[ae_key][k]) if ae_key else None
+                main = None
+                if old:
+                    # 立ち絵・アイコンも pop'n 1 の絵に揃える（pop'n 6 の #817 は別の絵で、曲のバナーとも合わない）
+                    import ps1old
+                    bank = ps1old.Bank(disc1.files[old[k]])
+                    main = ps1old.anim_entry(bank, ps1old.action_table(disc1.exe, old[2]), 'p1_%d' % old[k])
+                    pim, iim = ps1old.fit(bank.image(old[3])), None
+                recs.append(vsrc.build_from_portrait(cid, cname, pim, s.ver, is_cs=False, ico_im=iim, bust=True, ae=ae,
+                                                     main_entry=main))
                 cids.append(cid)
             s.char_src = vsrc
             s.char_ids = tuple(cids)

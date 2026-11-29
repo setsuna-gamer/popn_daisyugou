@@ -73,16 +73,18 @@ def char8(e, c, default_bits=0x0080):
     """pop'n 8 character record (0x90 bytes at 0xbf680) -> pop'n 11-14 44-word layout."""
     o = CHAR_TAB + c * CHAR8
     short_p = struct.unpack_from('<I', e, o + 0x04)[0]
-    # Nameplate is extracted via P8.char_nameplate_im() and packed into 1-page pop'n 14 nameplate
-    # sheets (pop'n 8's native sheet 0xe9 is 4 pages and overflows pop'n 14's play-screen VRAM slot).
+    # Nameplate is extracted via P8.char_nameplate_im() and attached to the character's main sheet by
+    # proto_stage3 (pop'n 14's play screen never loads a separate nameplate sheet like 0xe9).
     np_ref = 0
     flags = CHAR8_VER_BITS.get(c, default_bits)
     size = struct.unpack_from('<I', e, o + 0x38)[0]
     acts_raw = struct.unpack_from('<10I', e, o + 0x3c)
     acts = tuple(acts_raw[i] for i in ACTS_PERM)
-    icon, main, portrait = struct.unpack_from('<III', e, o + 0x78)
+    main, portrait = struct.unpack_from('<II', e, o + 0x7c)
+    # キャラセレクトの 32x32 顔アイコン（シート 6）。+0x78 は丸い選択バッジ（118x118）なので使わない
+    icon, face = struct.unpack_from('<II', e, o + 0x14)
     if icon == 0xffffffff:
-        icon = 0xffff                                  # sentinel: proto_stage3 builds 32x32 icon from character's own portrait
+        icon = face if face >> 16 not in (0, 0xffff) else 0xffff   # 0xffff: proto_stage3 が立ち絵から作る
     t = (short_p, flags, np_ref, icon, 0, 0, 0, 0, portrait << 16, size, main) + acts + (0x20, 0x20, 0x20, 0)
     return char11_words(t)
 
@@ -275,7 +277,7 @@ class P8(P10):
         from PIL import Image
         from songsprites import _rgba
         if off == 0x10:
-            return GF.render_title(self.title.decode('cp932'))
+            return GF.render_title(getattr(self, 'title_display', None) or self.title.decode('cp932'))
         im = _rgba(*self.sprite(off))
         if off == 0x18:                             # white text on a blue band -> white on black
             a = np.asarray(im).astype(np.int32)

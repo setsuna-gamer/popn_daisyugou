@@ -72,6 +72,8 @@ import songs_pmp2 as SP2
 from popn_pmp2 import PMP2, DiscPMP2, vp_bank_to_wp02, at3_to_bgm14_pmp2, patch_container_slots
 from ps1char import assign_ps1_chars
 import unicodedata
+import hslabel as HL
+import charver as CV
 import songsprites as SS
 import genrefont as GF
 from mips import Asm, j_word
@@ -799,7 +801,7 @@ def patch_mc_buffer(elf, ext, mcb, size):
     struct.pack_into('<II', elf, fo(v), (2 << 26) | (a.base >> 2), 0)
 
 
-def dedup_chars_by_costume(elf14, raw14, chars):
+def dedup_chars_by_costume(elf14, raw14, chars, tv=()):
     """Deduplicate same-name + same-costume characters across versions, always keeping the newest version.
 
     Same costume is identified by matching debut version bits (w[1] & 0x7fff, w[37] for PSP 15..20)
@@ -809,6 +811,11 @@ def dedup_chars_by_costume(elf14, raw14, chars):
     """
     import numpy as np
     from PIL import Image
+
+    def flat(im):                                      # 透明部分の隠れた色で違う絵と判定しないよう、灰色に重ねて比べる
+        bg = Image.new('RGBA', (32, 32), (90, 90, 90, 255))
+        bg.alpha_composite(im.convert('RGBA').resize((32, 32), Image.LANCZOS))
+        return np.asarray(bg.convert('RGB'), dtype=np.float32)
 
     # 1. Index pop'n 14 native characters by (w[1] & 0x7fff, 0)
     sh_cache14 = {}
@@ -823,8 +830,7 @@ def dedup_chars_by_costume(elf14, raw14, chars):
             subs = read_entry(raw14(sh))
             sh_cache14[sh] = (subs, SpriteDef(subs[0]))
         subs, sd = sh_cache14[sh]
-        im = SS._rgba(subs, sd.rect(w[CHAR_ICON_WORDS[0]])).convert('RGB').resize((32, 32), Image.LANCZOS)
-        buckets.setdefault((vb, 0), []).append((14, c, np.asarray(im, dtype=np.float32)))
+        buckets.setdefault((vb & 0x3fff, 0), []).append((14, c, flat(SS._rgba(subs, sd.rect(w[CHAR_ICON_WORDS[0]])))))
 
     # 2. Process imported characters newest-version-first
     def ver_prio(v):
@@ -834,7 +840,7 @@ def dedup_chars_by_costume(elf14, raw14, chars):
     known, alias, kept, kept_icons = {}, {}, [], []
     for key, rec, s in ordered:
         w = struct.unpack_from('<44I', rec, 0)
-        vb, v37 = w[1] & 0x7fff, w[37]
+        vb, v37 = w[1] & 0x3fff, w[37] if 15 <= w[37] <= 20 else 0
         if hasattr(s, 'char_icon_im'):
             ico_src = s.char_icon_im(key[1])
             im = ico_src
@@ -858,11 +864,11 @@ def dedup_chars_by_costume(elf14, raw14, chars):
             rect = SpriteDef(src_e[0]).rect(w[CHAR_ICON_WORDS[0]])
             ico_src = (src_e, rect)
             im = SS._rgba(src_e, rect)
-        arr = np.asarray(im.convert('RGB').resize((32, 32), Image.LANCZOS), dtype=np.float32)
+        arr = flat(im)
 
         matched = None
         if vb or v37:
-            best_d = 12.0
+            best_d = 8.0 if key in tv else 12.0        # 版権衣装は通常の衣装と似た顔が多いので厳しく
             for ref_ver, ref_id, ref_arr in buckets.get((vb, v37), ()):
                 if ref_ver == key[0]:
                     continue
@@ -871,6 +877,9 @@ def dedup_chars_by_costume(elf14, raw14, chars):
                     best_d = d
                     matched = (ref_ver, ref_id)
 
+        same = CV.SAME_COSTUME.get(key)
+        if same is not None and any(k == same for k, _, _ in kept):
+            matched = (same[0], same)
         if matched is not None:
             if matched[0] == 14:
                 known[key] = matched[1]
@@ -882,6 +891,222 @@ def dedup_chars_by_costume(elf14, raw14, chars):
             if vb or v37:
                 buckets.setdefault((vb, v37), []).append((key[0], key, arr))
     return known, alias, kept, kept_icons
+
+
+def build_csel_rows(elf14, raw14, song_chars, extra_char_rows, src_by_ver, char_id, fam_of, tv, debut, icon_src,
+                    new_keys, cs_keys):
+    """キャラセレクトの行のリスト [(キャラ番号のリスト, 緑ボタンの枠, 同名キャラのまとまり, 初出の作品)]。
+
+    1 行 = 1 つの衣装（1P / 2P の色違い）。並びは通常のミミ・ニャミ（新しい作品から）、その後は作品の新しい順で、
+    作品の中はその作品のキャラセレクトの順（charver.grid_rows。アイコンの絵で照合し、なければ名前）。"""
+    import numpy as np
+    from PIL import Image
+    import popn7, popn8, popn9, popn10
+    from proto_stage2 import SOURCES
+
+    def arr(im):
+        bg = Image.new('RGBA', (32, 32), (90, 90, 90, 255))
+        bg.alpha_composite(im.convert('RGBA').resize((32, 32), Image.LANCZOS))
+        return np.asarray(bg.convert('RGB'), dtype=np.float32)
+    # 統合後のキャラ番号ごとの情報
+    vers, fams, icons, tv_ids, key_of, cache = {}, {}, {}, set(), {}, {}
+    for c in range(CHARS):
+        w = struct.unpack_from('<44I', elf14, fo(CHAR_VA) + c * CHAR_SIZE)
+        vers[c] = next((v for v in range(1, 15) if w[1] >> (v - 1) & 1), 14)
+        o = fo(w[0])
+        fams[c] = CV.family(14, c, elf14[o:elf14.index(b'\0', o)].decode('cp932', 'replace'))
+        key_of[c] = (14, c)
+        sh = w[CHAR_ICON_WORDS[1]] >> 16
+        if sh not in cache:
+            subs = read_entry(raw14(sh))
+            cache[sh] = (subs, SpriteDef(subs[0]))
+        icons[c] = arr(SS._rgba(cache[sh][0], cache[sh][1].rect(w[CHAR_ICON_WORDS[0]])))
+    cs_ids = {c for c in range(CHARS) if CV.is_cs(14, c, ())}
+    for key, ico in zip(new_keys, icon_src):
+        c = char_id[key]
+        vers[c], fams[c], key_of[c] = debut[key], fam_of[key], key
+        icons[c] = arr(ico if isinstance(ico, Image.Image) else SS._rgba(*ico))
+        if key in tv:
+            tv_ids.add(c)
+        if key in cs_keys:
+            cs_ids.add(c)
+    # ---- 衣装の組（1P / 2P）を作る
+    units, done = [], set()
+
+    def add_unit(ids):
+        """ids を、作品が変わる所・2 つずつの組で名前が変わる所で分けて登録する（登録済みは飛ばす）。"""
+        part = []
+        for c in dict.fromkeys(ids):
+            if c in done:
+                continue
+            if part and (vers[c] != vers[part[-1]] or (c in cs_ids) != (part[-1] in cs_ids) or fams[c] != fams[part[-1]] and len(part) % 2 == 0):
+                units.append(part)
+                part = []
+            part.append(c)
+            done.add(c)
+        if part:
+            units.append(part)
+    for r in range(1, GRID_ROWS):
+        add_unit([c for c in struct.unpack_from('<8h', elf14, fo(GRID_VA) + 16 * r) if c >= 0])
+    done.add(struct.unpack_from('<h', elf14, fo(GRID_VA))[0])      # ランダム
+    disc_rows = {}                                     # 作品 -> キャラセレクトの行（ディスクのキャラ番号）
+    for v in (13, 12, 11, 10, 9, 8, 7):
+        src = src_by_ver.get(v)
+        if src is not None:
+            disc_rows[v] = CV.grid_rows(v, src.elf)
+            for row in disc_rows[v]:
+                # 版権衣装は曲ごとに別枠（下の song_chars で）。ディスクの行は別の作品の衣装が並ぶことがある
+                add_unit([char_id[v, c] for c in row if (v, c) in char_id and char_id[v, c] not in tv_ids])
+    for row_keys, _ in extra_char_rows:
+        add_unit([char_id[k] for k in sorted(row_keys)])
+    for cs in song_chars:
+        ks = sorted(set(cs))
+        pair = len(ks) == 2 and ks[0][0] == ks[1][0] and ks[1][1] - ks[0][1] in (1, 3, 10000)
+        if pair and ks[0] in tv and ks[1] in tv:
+            ia, ib = char_id[ks[0]], char_id[ks[1]]
+            if ia not in done and ib not in done:
+                fams[ib] = fams[ia]
+        if len(ks) == 1 or pair and (fams[char_id[ks[0]]] == fams[char_id[ks[1]]]):
+            add_unit([char_id[k] for k in ks])
+        else:                                          # 2 人の別キャラ
+            for k in ks:
+                add_unit([char_id[k]])
+    # 同じ衣装の色違い（11 のウラ譜面）と、同じ衣装の PS1 版は、1 つの行にまとめる
+    def extra_color(u):
+        k = key_of[u[0]]
+        return (k[0] in (5, 6, 50, 60, 71) or k[0] == 11 and 147 <= k[1] <= 159     # PS1 / ウラ
+                or k[0] == 9 and 217 <= k[1] <= 238)                                # 9 の LONG 用
+    merged = [list(u) for u in units if not extra_color(u)]
+    for u in units:
+        if extra_color(u):
+            t = None
+            if u[0] not in tv_ids:
+                t = next((m for m in merged if fams[m[0]] == fams[u[0]] and vers[m[0]] == vers[u[0]]
+                          and (m[0] in cs_ids) == (u[0] in cs_ids) and len(m) + len(u) <= 8 and m[0] not in tv_ids), None)
+            if t is not None:
+                t.extend(u)
+            else:
+                merged.append(list(u))
+    # ---- 各作品のキャラセレクトの並び（照合用: アイコンと名前）
+    rd = {10: popn10.char11, 9: popn9.char9, 8: popn8.char8, 7: popn7.char7}
+    disc_seq = {}
+    for v, rows_v in disc_rows.items():
+        src, seq, sheets = src_by_ver[v], [], {}
+        for row in rows_v:
+            ims, fm = [], []
+            for c in row:
+                try:
+                    if v in rd:
+                        w = struct.unpack('<44I', rd[v](src.elf, c))
+                    else:
+                        csz = SOURCES[v].get('char_size', CHAR_SIZE)
+                        o = SOURCES[v]['char'] + c * csz
+                        w = struct.unpack('<44I', (bytes(src.elf[o:o + csz]) + bytes(CHAR_SIZE))[:CHAR_SIZE])
+                    fm.append(CV.family(v, c, src.cstr(w[0]).decode('cp932', 'replace') if w[0] else ''))
+                    sh = w[CHAR_ICON_WORDS[1]] >> 16
+                    if sh not in sheets:
+                        subs = src.entry(sh)
+                        sheets[sh] = (subs, SpriteDef(subs[0]))
+                    ims.append(arr(SS._rgba(sheets[sh][0], sheets[sh][1].rect(w[CHAR_ICON_WORDS[0]]))))
+                except (struct.error, IndexError, KeyError, ValueError, AssertionError):
+                    continue
+            seq.append((row, ims, fm))
+        first = next((k for k, (_, _, fm) in enumerate(seq) if any(f in ('MIMI', 'NYAMI') for f in fm)), 0)
+        disc_seq[v] = seq[first:] + seq[:first]        # 画面は輪なので、ミミ・ニャミの所から始める
+
+    def rank_in(v, u):
+        """作品 v のキャラセレクトでの順番（なければ None）。"""
+        if v == 14:
+            return u[0] if u[0] < CHARS else None
+        best = None
+        for k, (row, ims, _) in enumerate(disc_seq.get(v, ())):
+            if any(char_id.get((v, r)) in u for r in row):
+                return k
+            if u[0] in tv_ids:                         # 版権衣装の絵は通常の衣装と似ているので照合しない
+                continue
+            for a_i in ims:
+                d = float(np.abs(a_i - icons[u[0]]).mean())
+                if d < 14 and (best is None or d < best[0]):
+                    best = (d, k)
+        if best is not None:
+            return best[1]
+        if u[0] in tv_ids:
+            return None
+        return next((k for k, (_, _, fm) in enumerate(disc_seq.get(v, ())) if fams[u[0]] in fm), None)
+
+    def sort_key(u):
+        k = sort_key0(u)
+        return (2,) + k[1:] if u[0] in cs_ids else k   # CS は最後（中は作品の新しい順）
+
+    def sort_key0(u):
+        c, v = u[0], vers[u[0]]
+        if fams[c] in ('MIMI', 'NYAMI') and c not in tv_ids and key_of[c] not in CV.NOT_NORMAL:
+            return (0, -v, 0 if fams[c] == 'MIMI' else 1, c, 0)
+        if v >= 15:                                    # PSP: 記録の順
+            return (1, -v, {16: 0, 15: 1}.get(key_of[c][0], 2), key_of[c][1], 0)
+        order = [(0, rank_in(v, u))]
+        if v <= 6:
+            order = [(0, CV.p6_rank(fams[c]) if c not in tv_ids else None), (1, rank_in(7, u))] + [(k, rank_in(k, u)) for k in range(8, 14)]
+        else:
+            order += [(k, rank_in(k, u)) for k in range(v + 1, 14)]
+        for n_o, r in order:
+            if r is not None:
+                return (1, -v, n_o, r, c)
+        return (1, -v, 99, key_of[c][0], key_of[c][1])
+    return [(u, CV.CS if u[0] in cs_ids else vers[u[0]], fams[u[0]] if u[0] not in tv_ids else 'tv%d' % u[0], vers[u[0]])
+            for u in sorted(merged, key=sort_key)]
+
+
+def attach_char_sprites(new_chars, words, icon_src, port, remap, add_entry):
+    """Move every added character's nameplate (and missing face icons) into its main sheet.
+
+    The play screen loads only the main sheet (record word 13), where all pop'n 14 characters keep their
+    nameplate; a reference to any other sheet draws a garbage sprite (a purple square over the lanes) and
+    no name.  Affected sources: pop'n 7 / BEST HITS! / pop'n 8 (separate nameplate sheet) and the
+    converted PSP / PS1 characters, whose face references (words 6 / 8) also have to be real face sprites.
+    Words 14+2j are action numbers (pointer-table index of action slot j), not sprites: left alone.
+    pop'n 7..10 and BEST HITS! records have no face references into the main sheet (char11_words assumes
+    sprites 1 / 2, often body parts that then show beside the song title): they get their own 32x32 icon.
+    icon_src: per character, its icon as an image or (sheet subfiles, rect).
+    Rewrites words 2/3 and 6/8 and ports each patched main sheet."""
+    from PIL import Image
+    import charbuild as CB
+    sheets = {}                                       # (source game, main entry) -> [(source, character id, words)]
+    for ((_, cid), _, s), w, ico in zip(new_chars, words, icon_src):
+        sheets.setdefault((s.ver, w[CHAR_ENTRY_WORD]), []).append((s, cid, w, ico))
+    n_np, n_face = 0, 0
+    for key, users in sheets.items():
+        main = key[1]
+        images, patches = [], []                      # patches: (words, sprite word numbers, image index)
+        for s, cid, w, ico in users:
+            converted = hasattr(s, 'char_icon_im')
+            if w[3] == 0:
+                nm = s.cstr(w[0]).decode('cp932', 'replace') if w[0] and hasattr(s, 'cstr') else ''
+                official = s.char_nameplate_im(cid) if hasattr(s, 'char_nameplate_im') else None
+                plate = CB.nameplate_cell(nm or ' ', official)
+            elif w[3] >> 16 != main:
+                subs = s.entry(w[3] >> 16)
+                plate = SS._rgba(subs, SpriteDef(subs[0]).rect(w[2] & 0xffff))
+            else:
+                plate = None
+            if plate is not None:
+                patches.append((w, (2,), len(images))); images.append(plate); n_np += 1
+                w[3] = main << 16
+            if converted or s.ver in (7, 8, 9, 10, 70):
+                face = (ico if isinstance(ico, Image.Image) else SS._rgba(*ico)).convert('RGBA')
+                if face.size != (32, 32):
+                    face = face.resize((32, 32), Image.LANCZOS)
+                patches.append((w, (6, 8), len(images))); images.append(face); n_face += 1
+        if not images:
+            continue
+        blob = users[0][0].raw(main)
+        blob, numbers = CB.attach_sprites(blob, images)
+        for w, targets, i in patches:
+            for k in targets:
+                w[k] = numbers[i]
+        assert key not in remap
+        remap[key] = add_entry(blob)                  # port() now returns the patched sheet
+    print('character sheets: %d nameplates and %d face icons moved into main sheets' % (n_np, n_face))
 
 
 def song_key(genre, notes):
@@ -1065,7 +1290,7 @@ def main():
         lbl = ('portable 2' if mod is SP2 else 'portable' if mod is SP else 'BEST HITS!' if mod is SB
                else 'Animelo' if mod is SA else 'Disney Tunes' if mod is SD else ver)
         print("pop'n %s: %d songs, %d already present: %s" % (lbl, added, len(dup), ', '.join(dup)))
-    assign_ps1_chars(songs)
+    assign_ps1_chars(songs, iso1=a.iso1, old_isos={1: a.iso1, 2: a.iso2, 3: a.iso3, 4: a.iso4})
 
     # ---- Merge PMP2 extra charts (EX / H+EX) into existing imported songs (per-slot bank+BGM via slot_sd)
     native_extras = []
@@ -1222,35 +1447,49 @@ def main():
         from ps1char import extra_ps1_mimi_nyami
         for vsrc, cids, recs, dv in extra_ps1_mimi_nyami(a.iso5, a.iso6):
             _add_extra_pair(vsrc, cids, recs, dv)
-    known, char_alias, new_chars, icon_src = dedup_chars_by_costume(elf14, raw, chars)
+    if a.iso6:
+        from ps1char import apply_p6_icons
+        apply_p6_icons(chars, a.iso6)
+    # 衣装ごとの初出を記録に書く（キャラセレクトの作品の数字と、緑ボタンの絞り込みの両方がこれを使う）
+    char_origins = {}
+    for cs, o in zip(song_chars, origins):
+        for c in cs:
+            char_origins.setdefault(c, []).append(o)
+    char_fam, char_tv, char_debut = {}, set(), {}
+    for n_c, ((cv, cid), rec, src) in enumerate(chars):
+        w0, w1 = struct.unpack_from('<2I', rec, 0)
+        w37 = struct.unpack_from('<I', rec, 37 * 4)[0]
+        cname = src.cstr(w0).decode('cp932', 'replace') if w0 else ''
+        orgs = char_origins.get((cv, cid), [])
+        dv = CV.debut(cv, cid, cname, w1, w37, orgs, 7 if cv == 70 else None)
+        char_debut[cv, cid] = dv
+        if orgs and all(o == 'tv' for o in orgs):
+            char_tv.add((cv, cid))                     # 版権衣装: 同名キャラとは別枠
+            char_fam[cv, cid] = 'tv:%s:%s' % (cv, cid)
+        else:
+            char_fam[cv, cid] = CV.family(cv, cid, cname)
+        if dv <= 14:
+            rec = bytearray(rec)
+            struct.pack_into('<I', rec, 4, (w1 & ~0x3fff) | 1 << (dv - 1))
+            chars[n_c] = ((cv, cid), bytes(rec), src)
+    known, char_alias, new_chars, icon_src = dedup_chars_by_costume(elf14, raw, chars, char_tv)
     print("characters: %d used, %d in pop'n 14, %d deduped to newer version, %d added" % (
         len(chars), len(known), len(char_alias), len(new_chars)))
     words = [list(struct.unpack_from('<44I', r)) for _, r, _ in new_chars]
+    # CS 曲が初出の衣装: 作品の表示（w[37] の下位 16 ビット）と緑ボタンは「CS」
+    cs_keys = {k for k, _, _ in new_chars if CV.is_cs(k[0], k[1], char_origins.get(k, []))}
+    for (k, _, _), w in zip(new_chars, words):
+        if k in cs_keys:
+            w[37] = w[37] & ~0xffff | CV.CS
     # character sheets and backgrounds first: they keep low entry numbers (see REPORT.md 4.12)
     for _ in range(a.entry_pad):
         add_entry(bytes(2048))
+    attach_char_sprites(new_chars, words, icon_src, port, remap, add_entry)
     for (_, _, s), w in zip(new_chars, words):
         w[CHAR_ENTRY_WORD] = port(s, w[CHAR_ENTRY_WORD])
         for k in CHAR_REF_WORDS:
             if w[k] & 0xffff == 0 and w[k]:
                 w[k] = port(s, w[k] >> 16) << 16
-    # Pack official (PMP2/DLC) or fallback play-screen character nameplates for characters with w[3] == 0
-    need_np = []
-    for idx_w, (((_, cid), _, s), w) in enumerate(zip(new_chars, words)):
-        if w[3] == 0:
-            nm = s.cstr(w[0]).decode('cp932', 'replace') if w[0] and hasattr(s, 'cstr') else ''
-            official_im = s.char_nameplate_im(cid) if hasattr(s, 'char_nameplate_im') else None
-            need_np.append((idx_w, nm or ' ', official_im))
-    if need_np:
-        import charbuild as CB
-        np_blobs, np_map = CB.build_nameplate_sheets([(nm, im) for _, nm, im in need_np])
-        np_sheet_ids = [add_entry(b) for b in np_blobs]
-        n_off = sum(1 for _, _, im in need_np if im is not None)
-        for (idx_w, _, _), (sidx, sp_idx) in zip(need_np, np_map):
-            words[idx_w][2] = sp_idx
-            words[idx_w][3] = np_sheet_ids[sidx] << 16
-        print('character nameplates packed: %d (%d official, %d fallback) across %d sheets' % (
-            len(need_np), n_off, len(need_np) - n_off, len(np_sheet_ids)))
     bg = [port(getattr(s, 'bg_src', s), s.bg) for s in songs]
     print("pop'n 13 IMAGE entries ported: %d (%d..%d)" % (len(remap), IMG_N, IMG_N + len(ported) - 1))
     # list names (genre): pop'n 12-13 keep their own images (same lettering as 14); pop'n 11 and older
@@ -1280,37 +1519,56 @@ def main():
             subs5[pno] = bytes(pg_b)
         new_entries[5] = subs5
         print("pop'n 14 NEW badge removed & genre text turned black (PMP/PMP2 imported)")
-        # 3) Character select version emblems for pop'n 15..20: append a dedicated full-color Page 2
-        #    to sheet 6 (char select UI) containing the 15..20 title logos, and hook 0x183e90 to
-        #    select sprite (base_spr + w[37] - 15) when 15 <= char_tab[id].w[37] <= 20.
+        # 3) Character select version emblems for pop'n 15..20: the series title logos (not the category
+        #    images) on the free bottom-right area of sheet 6 page 1 (the char select UI page), and hook
+        #    0x183e90 to select sprite (base_spr + w[37] - 15) when 15 <= char_tab[id].w[37] <= 20.
+        #    An extra page on sheet 6 is NOT safe: the game only reserves VRAM for the sheet's original
+        #    page, so the extra page was overwritten by the selected character's portrait (the emblem showed
+        #    a blank card for some characters, e.g. pop'n 16 Nyami).
         from PIL import Image as _PILImage
         import categories as CAT
-        import charbuild as CB
-        subs6 =list(new_entries.get(6) or read_entry(raw(6)))
-        sub6_0 = bytearray(subs6[0])
-        assert (len(sub6_0) - 16) % 8 == 0
-        csel_ver_base = (len(sub6_0) - 16) // 8
-        n_pg6 = struct.unpack_from('<H', sub6_0, 2)[0]
-        p2_y0 = n_pg6 * 512
-        cv6 = _PILImage.new('RGBA', (512, 512), (0, 0, 0, 0))
+        subs6 = list(new_entries.get(6) or read_entry(raw(6)))
+
+        class _TailRects:                              # rects appended at the very end of sub 0 (index = (len-16)/8),
+            def __init__(self, d):                     # as before: no existing offset in sub 0 moves
+                assert (len(d) - 16) % 8 == 0
+                self.d = bytearray(d)
+
+            def append(self, r):
+                self.d += struct.pack('<4H', *r)
+                return (len(self.d) - 16) // 8 - 1
+        rects6 = _TailRects(subs6[0])
+        logos, src_logos = [], []
         for vi, ver_n in enumerate(range(15, 21)):
-            lim = CAT._load_icon(str(ver_n), '%d.png' % ver_n).convert('RGBA')
-            sc = min(76.0 / max(1, lim.width), 56.0 / max(1, lim.height))
-            lw, lh = max(2, int(round(lim.width * sc))), max(2, int(round(lim.height * sc)))
-            lim = lim.resize((lw, lh), _PILImage.LANCZOS)
-            rx, ry = vi * 84 + 2, 2
-            cv6.alpha_composite(lim, (rx, ry))
-            sub6_0 += struct.pack('<HHHH', rx, p2_y0 + ry, lw, lh)
-        struct.pack_into('<H', sub6_0, 2, n_pg6 + 1)
-        subs6[0] = bytes(sub6_0)
-        subs6.append(CB.rgba_to_page_bytes(cv6))
+            # 作品のタイトルロゴ（カテゴリ画像ではなく）。取れないときだけカテゴリ画像で代用
+            lim = CAT.version_logo(ver_n) or CAT._load_icon(str(ver_n), '%d.png' % ver_n)
+            lim = lim.convert('RGBA')
+            src_logos.append((vi, lim))
+        src_logos.append((CV.CS - 15, CAT.cs_emblem()))
+        # 空き領域 (106..512, 432..512) に 2 段で入る大きさ（純正の数字は高さ 46）
+        for wmax in range(132, 95, -2):
+            logos = []
+            for vi, lim in src_logos:
+                sc = min(wmax / max(1, lim.width), 39.0 / max(1, lim.height))
+                lw, lh = max(2, int(round(lim.width * sc))), max(2, int(round(lim.height * sc)))
+                logos.append((vi, lim.resize((lw, lh), _PILImage.LANCZOS)))
+            try:
+                if len(CAT._shelf(logos, (106, 432, 512, 512))) == len(logos):
+                    break
+            except AssertionError:
+                continue
+        print('char select logos: max width %d' % wmax)
+        ids6 = place_cat_icons(subs6, rects6, 1, [((106, 432, 512, 512), logos)], ncolors=72)
+        csel_ver_base = ids6[0]
+        assert [ids6[k] for k in range(7)] == list(range(csel_ver_base, csel_ver_base + 7)), ids6
         new_entries[6] = subs6
+        n_pg6 = 0
         assert ins_get(elf, 0x183e90) == 0x8c430000 and ins_get(elf, 0x183e94) == 0x30620001
         def csel_ver_hook(va):
             ha = Asm(va)
-            ha.op('lw', 't0', 0x90, 'v0')                      # char_tab[a0].w[37] (15..20 or 0)
+            ha.op('lhu', 't0', 0x90, 'v0')                     # char_tab[a0].w[37] の下位 (15..20, 21 = CS, 0)
             ha.op('addiu', 't1', 't0', -15)
-            ha.op('sltiu', 't2', 't1', 6)
+            ha.op('sltiu', 't2', 't1', 7)                      # 15..20, 21 = CS
             ha.op('beq', 't2', 'zero', 'orig'); ha.nop()
             ha.op('lui', 'v1', 6)                              # sheet 6
             ha.op('addiu', 'v0', 't1', csel_ver_base)          # sprite csel_ver_base + (ver - 15)
@@ -1394,6 +1652,10 @@ def main():
 
     # ---- characters: table -> ext
     ctab = bytearray(elf[fo(CHAR_VA):fo(CHAR_VA) + CHARS * CHAR_SIZE])
+    for c in range(CHARS):                             # 純正 14 の CS 曲のキャラ
+        if CV.is_cs(14, c, ()):
+            w37 = struct.unpack_from('<I', ctab, c * CHAR_SIZE + 37 * 4)[0]
+            struct.pack_into('<I', ctab, c * CHAR_SIZE + 37 * 4, w37 & ~0xffff | CV.CS)
     char_id = dict(known)
     for ci, ((key, _, s), w) in enumerate(zip(new_chars, words)):
         w[CHAR_ICON_WORDS[0]], w[CHAR_ICON_WORDS[1]] = icon_idx[ci], SHEET_ICON << 16
@@ -1410,98 +1672,31 @@ def main():
     for v in CHAR_BOUNDS:
         set_imm_checked(elf, v, 0x0a, CHARS, n_chars)
 
-    # ---- character select: deduplicated grid rows + per-row version byte for green-button filtering
-    # Always classify each row by the character's own debut version (w[37] for PSP 15..20, else lowest
-    # bit of w[1] & 0x3fff for pop'n 1..14), NOT by which source game the song was imported from.
-    def _char_debut_ver(cid, fallback=14):
-        w1 = struct.unpack_from('<I', ctab, cid * CHAR_SIZE + 4)[0]
-        w37 = struct.unpack_from('<I', ctab, cid * CHAR_SIZE + 37 * 4)[0]
-        if 15 <= w37 <= 20:
-            return w37
-        bits = w1 & 0x3fff
-        if bits:
-            for v in range(1, 15):
-                if bits & (1 << (v - 1)):
-                    return v
-        return fallback
-
-    def _char_name_str(cid):
-        ptr = struct.unpack_from('<I', ctab, cid * CHAR_SIZE)[0]
-        if not ptr:
-            return ''
-        if ptr >= EXT_VA:
-            o = ptr - EXT_VA
-            end = ext.b.find(b'\0', o)
-            raw_s = bytes(ext.b[o:end if end >= 0 else o + 32])
-        else:
-            o = fo(ptr)
-            end = elf.find(b'\0', o)
-            raw_s = bytes(elf[o:end if end >= 0 else o + 32])
-        return raw_s.decode('cp932', 'replace').strip()
-
-    def _mimi_nyami_prio(cid):
-        # 0 = Mimi, 1 = Nyami, 2 = all other characters (exclude p14 hidden variants 177..179, 204)
-        if cid in (177, 178, 179, 204):
-            return 2
-        nm = _char_name_str(cid).upper()
-        if nm.startswith(('ミミ', 'MIMI')):
-            return 0
-        if nm.startswith(('ニャミ', 'NYAMI')):
-            return 1
-        return 2
-
-    orig_grid = elf[fo(GRID_VA):fo(GRID_VA) + GRID_ROWS * 16]
-    row0_bytes = orig_grid[:16]                        # row 0 = random (always visible)
-    seen_grid = set(cid_g for cid_g in struct.unpack_from('<8h', row0_bytes, 0) if cid_g >= 0)
-    char_rows = []                                     # list of (row_16bytes, debut_ver, prio)
-    for r_i in range(1, GRID_ROWS):
-        rb = orig_grid[r_i * 16:(r_i + 1) * 16]
-        r_ids = [cid_g for cid_g in struct.unpack_from('<8h', rb, 0) if cid_g >= 0]
-        seen_grid.update(r_ids)
-        dv = _char_debut_ver(r_ids[0], 14) if r_ids else 14
-        pr = _mimi_nyami_prio(r_ids[0]) if r_ids else 2
-        char_rows.append((rb, dv, pr))
-
-    def _canon_grid_ids(keys):
-        # Always put 1P color first in character select: for a 1P/2P pair from the same source
-        # (adjacent source char IDs), the lower source ID is 1P; preserve that order instead of
-        # sorting by merged char_id (which could swap 2P ahead of 1P when 2P was allocated/aliased earlier).
-        if len(keys) == 2 and keys[0][0] == keys[1][0] and abs(keys[0][1] - keys[1][1]) == 1:
-            keys = sorted(keys)
-        return list(dict.fromkeys(char_id[c] for c in keys))
-
-    # Process series Mimi/Nyami rows before regular song characters, then stable-sort so that
-    # Mimi (0) and Nyami (1) always start immediately to the RIGHT of RANDOM (row 0) in every version.
-    for row_keys, dv in extra_char_rows:
-        ids_ = _canon_grid_ids(row_keys)
-        if not any(cid_g not in seen_grid for cid_g in ids_):
-            continue
-        seen_grid.update(ids_)
-        rb = struct.pack('<8h', *(ids_ + [-1] * (8 - len(ids_))))
-        ver_r = _char_debut_ver(ids_[0], dv)
-        char_rows.append((rb, ver_r, _mimi_nyami_prio(ids_[0])))
-    for s, cs in zip(songs, song_chars):
-        ids_ = _canon_grid_ids(cs)
-        if not any(cid_g not in seen_grid for cid_g in ids_):
-            continue
-        seen_grid.update(ids_)
-        rb = struct.pack('<8h', *(ids_ + [-1] * (8 - len(ids_))))
-        fb_ver = getattr(s, 'char_ver', cs[0][0])
-        if not (1 <= fb_ver <= 20):
-            fb_ver = 14
-        ver_r = _char_debut_ver(ids_[0], fb_ver)
-        char_rows.append((rb, ver_r, _mimi_nyami_prio(ids_[0])))
-
-    char_rows.sort(key=lambda item: (0, -item[1], item[2]) if item[2] < 2 else (1, 0, 0))
-    grid = bytearray(row0_bytes)
+    # ---- character select: rows (one per costume), version byte per row for the green buttons, colour chain
+    char_rows = build_csel_rows(elf14, raw, song_chars, extra_char_rows, src_by_ver, char_id, char_fam, char_tv,
+                                char_debut, icon_src, [k for k, _, _ in new_chars], cs_keys)
+    grid = bytearray(elf14[fo(GRID_VA):fo(GRID_VA) + 16])          # row 0 = random (always visible)
     grid_ver = [0]
-    for rb, ver_r, _ in char_rows:
-        grid += rb
+    chains = {}                                                    # 同名キャラのまとまり -> [(作品, 行の順, ids)]
+    for k, (ids_, _, fam, ver_c) in enumerate(char_rows):
+        chains.setdefault(fam, []).append((ver_c, k, ids_))
+    for ids_, ver_r, fam, _ in char_rows:
+        row_ids = list(ids_)
+        if len(row_ids) == 1 and len(chains[fam]) > 1:
+            row_ids *= 2                                           # 色が 1 つの行は黄ボタンが効かないので 2 つ並べる
+        grid += struct.pack('<8h', *(row_ids + [-1] * (8 - len(row_ids))))
         grid_ver.append(ver_r)
+    # 黄ボタン: 左 = 古い作品の衣装へ、右 = 新しい作品の衣装へ（キャラ番号 -> 前 / 次のキャラ番号）
+    prv, nxt = list(range(n_chars)), list(range(n_chars))
+    for parts in chains.values():
+        seq = list(dict.fromkeys(c for _, _, ids_ in sorted(parts) for c in ids_))
+        for k, c in enumerate(seq):
+            prv[c], nxt[c] = seq[k - 1], seq[(k + 1) % len(seq)]
+    chain_va = ext.va(ext.put(struct.pack('<%dH' % (2 * n_chars), *(prv + nxt)), 4))
     rows = len(grid) // 16
     assert len(grid_ver) == rows
     grid_ver_va = ext.va(ext.put(bytes(grid_ver), 4))
-    cver_list = [0] + sorted({v for v in grid_ver if v > 0}, reverse=True)
+    cver_list = [0] + sorted({v for v in grid_ver if v > 0}, key=lambda v: 0 if v == CV.CS else -v)   # CS は最後
     print('char select: %d rows across versions %s' % (rows, cver_list))
     point(elf, GRID_LUI, GRID_USE, ext.va(ext.put(grid)))
     for v in GRID_BOUNDS:
@@ -1561,7 +1756,8 @@ def main():
             stab_b[o + 0x51 + slot] = meta2['lv'][{'N': 4, 'H': 5, 'EX': 6}[diff]]
     for k, s in enumerate(songs):
         r = bytearray(template)
-        struct.pack_into('<II', r, 0, ext.string(s.genre), ext.string(s.comment))
+        # ジャンル名の文字列は名前順の並べ替えに使われる: 漢字は読み・ひらがなはカタカナ（一覧の画像は元の表記）
+        struct.pack_into('<II', r, 0, ext.string(GF.sort_genre(s.genre)), ext.string(s.comment))
         for kd in cache_kinds[:len(SS.CELLS)]:         # sprite refs: cache marker, sheet unchanged
             struct.pack_into('<IHH', r, kd['off'], spr[k][kd['key']], 0, kd['sheet'])
         c1, c2 = char_id[song_chars[k][0]], char_id[song_chars[k][-1]]
@@ -1671,7 +1867,8 @@ def main():
     for k0 in range(a.clone):
         song_bpms.append(song_bpms[k0 % DUMMY])
     bpm_tab_va = ext.va(ext.put(b''.join(struct.pack('<3H', *b) for b in song_bpms), 4))
-    MOD.patch(elf, ext, fo, mod_cfg, mod_adj, bpm_tab_va, len(song_bpms), csel=(grid_ver_va, cver_list))
+    MOD.patch(elf, ext, fo, mod_cfg, mod_adj, bpm_tab_va, len(song_bpms), csel=(grid_ver_va, cver_list, chain_va, n_chars, buf),
+              hs_labels=HL.build(raw, read_entry, SpriteDef, new_entries), slotmap=smap)
 
     # ---- ext segment, heap after it; a smaller main-thread stack keeps the heap as large as before
     assert ins_get(elf, STACK_SIZE_LUI) == 0x3c060000 | STACK_SIZE_OLD

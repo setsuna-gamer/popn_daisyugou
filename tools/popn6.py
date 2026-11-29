@@ -106,6 +106,13 @@ ALT_ARR = {
 }
 
 
+VOL_TAB = 0x3a2a8       # 8 バイト表（キーマップ, バンクのファイル番号, キー音の音量, BGM の音量。VA 0x80049aa8）
+
+
+def _vols(disc, sid):
+    return struct.unpack_from('<2H', disc.exe, VOL_TAB + 8 * sid + 4)
+
+
 class P6(P8):
     def __init__(self, path, index, stand_in):
         self.ver, self.index = 6, index
@@ -120,7 +127,8 @@ class P6(P8):
         last = max(w[9] for w in recs)
         keymap, bank = disc.files[last + 1], disc.files[last + 2]
         assert keymap[:1] == b'\x10' and bank[:2] == b'\0\0', (index, keymap[:4].hex(), bank[:4].hex())
-        self.sd_files = [P5M.bank14_from(disc, keymap, bank), None, P5M.bgm14_ps1(disc, index)]
+        self.sd_files = [P5M.key_volume(P5M.bank14_from(disc, keymap, bank), *_vols(disc, index)), None,
+                         P5M.bgm14_ps1(disc, index)]
         self.slot_sd = {}
         alt_loaded = {}
         for kind, (alt_sid, seq) in ALT_ARR.get(index, {}).items():
@@ -134,7 +142,8 @@ class P6(P8):
                 akm, abk = disc.files[alast + 1], disc.files[alast + 2]
                 assert akm[:1] == b'\x10' and abk[:2] == b'\0\0', (alt_sid, akm[:4].hex(), abk[:4].hex())
                 bk_off = len(self.sd_files)
-                self.sd_files.extend([P5M.bank14_from(disc, akm, abk), P5M.bgm14_ps1(disc, alt_sid)])
+                self.sd_files.extend([P5M.key_volume(P5M.bank14_from(disc, akm, abk), *_vols(disc, alt_sid)),
+                                      P5M.bgm14_ps1(disc, alt_sid)])
                 alt_loaded[alt_sid] = (bk_off, bk_off + 1)
             self.slot_sd[1 if kind == 'H' else 3] = alt_loaded[alt_sid]
         chart = P5M.container([sec.get('N'), sec.get('H'), sec.get('5B'), sec.get('EX'), sec.get('N'),

@@ -12,7 +12,7 @@ from iso import Iso
 from pak import files
 from previewmix import mix_preview
 from popn8 import P8
-from popn5 import container, bank14_from, bgm14_ps1
+from popn5 import container, bank14_from, bgm14_ps1, key_volume
 from popn4 import convert_chart4
 from popn3 import _est_level
 import xa
@@ -78,7 +78,9 @@ class P1(P8):
         secs = [n14, h14, b514, None, n14, n14]
         chart = container(secs)
         km, bk = disc.km_bk(index)
-        self.sd_files = [bank14_from(disc, disc.files[km], disc.files[bk], n_entries=128, sample_base=0x80),
+        nw = disc.recs[index + 1]                     # km_bk と同じレコードの +0x24 / +0x26 = キー音 / BGM の音量
+        self.sd_files = [key_volume(bank14_from(disc, disc.files[km], disc.files[bk], n_entries=128, sample_base=0x80),
+                                    nw[4], nw[5]),
                          chart, bgm14_ps1(disc, song_id)]
         self.preview = mix_preview(*self.sd_files)
         nlv = _est_level(n14)

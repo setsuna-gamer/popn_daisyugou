@@ -2,7 +2,7 @@
 
 Hi-speed in 0.1 steps (option screen)
   On the play option screen the blue buttons change P1's hi-speed in 0.1 steps (left blue down, right blue up,
-  held = repeat): OFF, x1.0 .. x10.0, and 10.0 <-> OFF wrap.  The value is cfg[C_HS1] (0 = OFF: the game's own
+  held = repeat): OFF, x1.1 .. x10.0, and 10.0 <-> OFF wrap.  The value is cfg[C_HS1] (0 = OFF: the game's own
   value); the game's option word (0x1a533d0) gets the nearest lower native step so the rest of the game sees a
   sensible value, and its label's digits are drawn over with the real value.  The blue buttons' own actions
   (P1 / P2 hi-speed steps) are taken away on that screen.
@@ -13,8 +13,8 @@ Auto hi-speed (mod menu)
   hs = target / BPM rounded to 0.1 (1.0 .. 10.0), BPM = the BPM played longest in the chart: the play's BPM
   list (struct at gp-0x760c: +8 entries of 16 bytes {u64 rate, u32 start (4 ms), s16 BPM, s16}, +0x408 s16
   count, +0x428 end time in ms), built before the speed is set.  The last value is shown in the menu.
-Mod menu (music select, pop'n buttons 2+4+6+8 together)
-  green = item, blue = -/+, yellow = -/+ more, red (or 2+4+6+8) = close.  While it is open the select screen
+Mod menu (music select, pop'n buttons 2+4+6 together)
+  green = item, blue = -/+, yellow = -/+ more, red (or 2+4+6) = close.  While it is open the select screen
   gets no input (the pad state arrays are cleared before its frame handler runs).
   Items: hi-speed mode (option value / auto), auto target, key beam length, lane brightness, timing adjust
   (4 ms steps), score formula, COOL window.
@@ -27,10 +27,13 @@ brightness (0x138D34), judge adjust in 4 ms steps, score formula, COOL window.
 """
 import struct
 from mips import Asm, j_word, jal_word
+import hslabel as HL
+import songsprites as SS
 
 CFG_SIZE = 0x20
 C_MAGIC, C_MODE, C_HS1, C_COOL, C_SCORE, C_BEAM, C_LANE, C_HS2, C_TARGET, C_GREAT, C_GOOD, C_SUDDEN, C_LIFT, C_ROOF, C_FS, C_RETRY, C_FREE_COOL = \
     0, 1, 2, 3, 4, 5, 6, 7, 8, 0xc, 0x10, 0x14, 0x16, 0x18, 0x1a, 0x1b, 0x1c
+C_AUTOSAVE = 0x1d                       # 1 曲ごとのオートセーブ（0 = OFF。以前のセーブでは未使用の 0）
 MAGIC = 0x53
 DEFAULTS = {C_MAGIC: MAGIC, C_MODE: 0, C_HS1: 0, C_COOL: 6, C_SCORE: 1, C_BEAM: 100, C_LANE: 100, C_HS2: 0, C_FS: 1, C_RETRY: 1}
 TARGET_DEFAULT = 600
@@ -39,8 +42,23 @@ SUDDEN_OFF = -271                       # SUDDEN+ range: -271 (OFF), -270 .. +90
 # runtime state (not saved): S_FS_FRAME = 3 x u32 (0x70..0x7b), S_FS_DIR = 3 x u8 (0x7c..0x7e), S_RETRY = u8 (0x7f)
 # S_CSEL = u32 (0x80, last frame in char select), S_CVER = u8 (0x84, selected char version index)
 S_OPEN, S_CUR, S_PREV, S_REP, S_SEL, S_OPT, S_LASTHS, S_LASTBPM, S_SP2, S_OPT_AUTO, S_SUD_INIT, S_SUD_ON, S_OVR, S_PLAY, S_TMP, S_VBUF, S_FS_FRAME, S_FS_DIR, S_RETRY, S_CSEL, S_CVER = \
-    0, 1, 2, 3, 4, 8, 0xc, 0xe, 0x10, 0x1c, 0x1d, 0x1e, 0x20, 0x28, 0x30, 0x40, 0x70, 0x7c, 0x7f, 0x80, 0x84
-STATE_SIZE = 0x90
+    0, 1, 2, 3, 4, 8, 0xc, 0xe, 0x90, 0x1c, 0x1d, 0x1e, 0x20, 0x28, 0x30, 0x40, 0x70, 0x7c, 0x7f, 0x80, 0x84
+# S_SP2 は 8 バイト × 2（1P / 2P、0x90..0x9f）。以前の 0x10 では 2P 分が 0x18..0x1f の S_SUD_INIT / S_SUD_ON を毎フレーム
+# 壊し、SUDDEN+ を SELECT で外しても次のフレームで ON に戻っていた
+STATE_SIZE = 0xb0
+S_HSNOW = 0x8b                          # u8: プレイ中の曲の 1P のハイスピード x 10
+HS_MIN = 11                             # 1.1 から（1.0 は OFF と同じ）
+HS_BIT = 4 << HL.STEP                   # ゲームのハイスピードの段（絵を書き換える ×2.5 に固定）
+HS_REC = 16
+S_COVER = 0xa0                          # u32: LIFT のカバーを描画リストに入れたフレーム
+S_SELPREV = 0x85                        # u8: 前のフレームで SELECT を押していたか
+S_FS_CNT = 0x86                         # u16 FAST 回数, u16 SLOW 回数（曲ごと。選曲画面とクイックリトライで 0）
+S_AS_BUSY = 0x8a                        # u8 オートセーブ: 0 = なし、1 = 準備 / 後始末、2 = 保存中（カードの状態を進める）
+FSR_BOX = (300, 414, 496, 438)           # リザルト画面の右下（黄色の枠の内側）の黒い帯と、その中の文字の位置
+FSR_FAST_X, FSR_SLOW_X, FSR_Y = 308, 404, 418
+# リザルトの場面のハンドラ（0x14fbc0 .. 0x152d50、対戦などは 0x157630 以降）の番地の範囲
+RESULT_LO, RESULT_HI = 0x14f000, 0x15a000
+GP_HANDLER, GP_FADE, GP_FADE_TO = -0x7940, -0x79c4, -0x79c8
 
 GP_FRAME = -0x7948
 GP_BPMS = -0x760c
@@ -53,7 +71,7 @@ B_SELECT_RAW, B_START_RAW = 0x0100, 0x0800
 B_ODD_POPN, B_EVEN_POPN = 0x0155, 0x00aa    # buttons 1,3,5,7,9 and 2,4,6,8
 OPT_WORD = 0x1a533d0                    # P1 option word (hi-speed bits 0x4 .. 0x800, low 0x1000)
 B_YL, B_GL, B_BL, B_RED, B_BR, B_GR, B_YR = 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80
-COMBO = B_YL | B_BL | B_BR | B_YR       # buttons 2 + 4 + 6 + 8
+COMBO = B_YL | B_BL | B_BR              # buttons 2 + 4 + 6
 REP_DELAY, REP_INT = 18, 3              # blue held on the option screen: repeat after 18 frames, every 3
 
 # hook sites (original words checked)
@@ -69,6 +87,9 @@ LIFT_V1_SITES = (0x173960, 0x173b9c)    # lui v1, 0x152 (note Y origin = 338 << 
 LIFT_V0_SITES = (0x173fe8,)             # lui v0, 0x152
 LANE_X0, LANE_X1 = 131, 379             # play lane horizontal bounds (covers all 9 lanes incl. right white lane)
 Y_JUDGE = 338                           # native judge line Y (0x152)
+DRAW_LIST, LIFT_COVER_PRIO = 0x1a61330, 0x37
+ROOF_Y0 = 30                            # 曲名の帯のすぐ下。ROOF / SUDDEN+ のカバーはここから下（40 では曲名（画面の
+                                        # y 21〜33）との間にすき間が残り、ノーツが見えた: 実機のスクリーンショットで計測）
 COOL_SITE = 0x179e2c
 FS_HOOK = 0x179ec4                      # sltiu at, s2, 7 ; bnel at, zero, 0x179ee8 (all hit judgments converge)
 FS_DUR = 24                             # FAST/SLOW total duration in frames (matches judgment text ~0.4 s)
@@ -78,11 +99,29 @@ FS_ZONE_X = (174, 255, 336)             # X centers of Left / Center / Right jud
 SCORE_GREAT, SCORE_GOOD = 0x1798c0, 0x1798f0
 BEAM_HOOK, LANE_HOOK, QUAD_HOOK = 0x138d2c, 0x138d34, 0x13820c
 RETRY_HOOK, PLAY_MAIN = 0x177348, 0x1771d0  # epilogue of main gameplay runner (0x1771d0)
+# 1 曲ごとのオートセーブ（画面なし、REPORT 4.44）: リザルト（0x14bcc0）の最初、成績をセーブデータに書く 0x156820 の
+# 直後に保存用のスレッドを作り、リザルトを動かしたまま裏で保存する。スレッドはゲームのもの（0x1430c0）と同じ優先度 10 で、
+# 保存処理の待ちは 0x1430b0（RotateThreadReadyQueue）なので、リザルトと交代で進む。
+#   SAVE_OPEN = メモリーカード構造体の初期化と sceMcInit、SAVE_BODY(1) = 保存の本体、SAVE_CLOSE = sceMcEnd
+#   SAVE_PUMP = カードの状態を 1 段進める。保存画面では描画ハンドラ（フレームループ側のスレッド）が毎フレーム呼ぶ。
+#   呼ばないと SAVE_BODY は待ちから戻らない。ここではフレームのフックから呼ぶ
+# リザルトの終わりの前（AS_JOIN_SITES）で保存が終わるのを待つ（ゲームの保存画面と重ならないように）
+SAVE_BODY, SAVE_OPEN, SAVE_CLOSE, SAVE_PUMP = 0x1e9570, 0x1ea430, 0x1ea410, 0x1ea3d0
+# セーブの「オートセーブ ON」バイト（元は 0x1a53aec）。セーブデータは統合版で移しているので、判定調整のバイト
+# （元は 0x1a53af4。移した後の番地が patch() の adj で渡される）からの差で求める
+AUTOSAVE_ON_FROM_ADJ = 0x1a53aec - 0x1a53af4
+AS_RESULT_SITE, RESULT_INIT = 0x14bcfc, 0x156820
+AS_JOIN_SITES, RESULT_END = (0x14bdd8, 0x14be00), 0x1345e0
+THREAD_YIELD, THREAD_CREATE, THREAD_START, THREAD_EXIT_DELETE = 0x1430b0, 0x10b4a0, 0x10c7e0, 0x10b4e0
+AS_STACK = 0x4000
 FREE_COOL_INIT, FREE_COOL_SAVE = 0x19f9f4, 0x1a06e4  # Free Mode COOL flag reset / submenu close
 CSEL_GRID_HOOK, CSEL_IN_HOOK = 0x18598c, 0x184e94    # char select grid filter / 1P input hook
 CSEL_BUILD_GRID, CSEL_BUILD_NODES, CSEL_RESET_CUR, CSEL_IN_ORIG = 0x185900, 0x185630, 0x185a40, 0x186280
+CSEL_COLOR = 0x185b60                                  # 色の切り替え (a0 = プレイヤー, a1 = +1 右黄 / -1 左黄)
+CSEL_FIND_SITES = (0x186108, 0x186124)                 # 開いたときに今のキャラの行を探す (a0 = キャラ番号, a1 = プレイヤー)
+CSEL_CUR_GP = -0x7588                                  # プレイヤーごとの今の行のノード (+0 行, +2 列)
 CVER_NAMES = {
-    0: 'ALL', 20: "pop'n 20", 19: "pop'n 19", 18: "pop'n 18", 17: "pop'n 17", 16: "pop'n 16", 15: "pop'n 15",
+    0: 'ALL', 21: 'CS', 20: "pop'n 20", 19: "pop'n 19", 18: "pop'n 18", 17: "pop'n 17", 16: "pop'n 16", 15: "pop'n 15",
     14: "pop'n 14", 13: "pop'n 13", 12: "pop'n 12", 11: "pop'n 11",
     10: "pop'n 10", 9: "pop'n 9", 8: "pop'n 8", 7: "pop'n 7",
     6: "pop'n 6", 5: "pop'n 5", 4: "pop'n 4", 3: "pop'n 3", 2: "pop'n 2",
@@ -100,74 +139,7 @@ PROG_PATCHES = (
     (0x14305c, 0x346341b0, 0x3463327c),  # DISPLAY1 DX=0x1b0 (432), DY=0x24 (36, match DISPLAY2 = no blur)
 )
 
-# option-screen hi-speed label (P1): native 45x26 '×1.0..×6.0' sprite sits around (389, 189)
-HS_LABEL_RECT = (396, 190, 446, 214)
-HS_LABEL_XY = (389, 192)
 FB_PARITY = 1                           # FRAME FBP = 0x38 when (frame counter & 1) == FB_PARITY, else 0
-
-# Native pop'n 14 HI-SPEED bitmap font (19px tall; 'x', '.', '0'..'6' extracted verbatim from IMAGE.DAT sheet 8
-# sprites 126..136; '9' is native '6' rotated 180 deg; '7' and '8' matched pixel-for-pixel to the same style).
-NATIVE_HS_GLYPHS = {
-    'x': (11, [
-        '.........', '.........', '.........', '.........', '.........', '.........', '.........',
-        '##.....##', '.##...##.', '..#####..', '...###...', '...###...', '..#####..', '.##...##.',
-        '##.....##', '#......#.', '.........', '.........', '.........',
-    ]),
-    '.': (4, [
-        '...', '...', '...', '...', '...', '...', '...', '...', '...', '...', '...', '...', '...',
-        '...', '...', '.#.', '###', '###', '###',
-    ]),
-    '0': (11, [
-        '..#####...', '.###.###..', '.###.###..', '####.####.', '####.####.', '####.#####', '####.#####',
-        '####.#####', '####.#####', '####.#####', '####.#####', '####.#####', '####.#####', '####.####.',
-        '####.####.', '.###.####.', '.###.###..', '..#####...', '..........',
-    ]),
-    '1': (9, [
-        '#######.', '.######.', '..#####.', '..#####.', '..#####.', '..#####.', '..#####.', '..#####.',
-        '..#####.', '..#####.', '..#####.', '..#####.', '..#####.', '..#####.', '..#####.', '..#####.',
-        '########', '........', '........',
-    ]),
-    '2': (11, [
-        '..#####...', '.########.', '###..####.', '####.#####', '####.#####', '####.#####', '.##..#####',
-        '.....#####', '....#####.', '...#####..', '..###.....', '.##......#', '.#########', '##########',
-        '##########', '#########.', '########..', '..........', '..........',
-    ]),
-    '3': (11, [
-        '..#####...', '.##..####.', '####.####.', '####.#####', '####.#####', '####.#####', '.##..#####',
-        '.....####.', '...#####..', '.....####.', '.##..#####', '####.#####', '####.#####', '####.#####',
-        '####.#####', '.##..####.', '.#######..', '..........', '..........',
-    ]),
-    '4': (11, [
-        '......###.', '......###.', '.....####.', '....#####.', '....#####.', '...######.', '...######.',
-        '..#..####.', '.##..####.', '.#...####.', '##...####.', '##########', '##########', '.....####.',
-        '.....####.', '.....####.', '...######.', '..........', '..........',
-    ]),
-    '5': (11, [
-        '..###..###', '.#########', '.########.', '.########.', '.#######..', '.#.###....', '.#........',
-        '.#######..', '.##.#####.', '.....#####', '.##..#####', '####.#####', '####.#####', '####.#####',
-        '####.#####', '###..####.', '.#######..', '..........', '..........',
-    ]),
-    '6': (12, [
-        '....####...', '...#######.', '..####.###.', '.####.#####', '.####.#####', '#####..###.', '#####......',
-        '##########.', '##########.', '#####.#####', '#####.#####', '#####.#####', '#####.#####', '.####.#####',
-        '.####.#####', '..###.####.', '...######..', '...........', '...........',
-    ]),
-    '7': (11, [
-        '##########', '##########', '##########', '###..#####', '###..#####', '##...####.', '....#####.',
-        '....####..', '...#####..', '...#####..', '..#####...', '..#####...', '..#####...', '..#####...',
-        '..#####...', '..#####...', '..#####...', '..........', '..........',
-    ]),
-    '8': (11, [
-        '..######..', '.########.', '####..####', '####..####', '####..####', '####..####', '.###..###.',
-        '..######..', '..######..', '.###..###.', '####..####', '####..####', '####..####', '####..####',
-        '####..####', '.########.', '..######..', '..........', '..........',
-    ]),
-    '9': (12, [
-        '..######...', '.####.###..', '#####.####.', '#####.####.', '#####.#####', '#####.#####', '#####.#####',
-        '#####.#####', '.##########', '.##########', '......#####', '.###..#####', '#####.####.', '#####.####.',
-        '.###.####..', '.#######...', '...####....', '...........', '...........',
-    ]),
-}
 
 FONT = 'C:/Windows/Fonts/BIZ-UDGothicB.ttc'
 HS_FONT = 'C:/Windows/Fonts/HGSoeiKakupoptai_X0213(04).ttc'
@@ -184,6 +156,7 @@ ITEMS = [
     ('ROOF（0〜400）', K_NUM, C_ROOF, 0, 400, 5, 20, None),
     ('FAST/SLOW 表示', K_ENUM, C_FS, 0, 2, 1, 1, ['OFF', 'ON（GREAT以下）', 'ON（COOL含む）']),
     ('クイックリトライ', K_ENUM, C_RETRY, 0, 1, 1, 1, ['OFF', 'ON（白緑赤+黄青で中断）']),
+    ('1 曲ごとのオートセーブ', K_ENUM, C_AUTOSAVE, 0, 1, 1, 1, ['OFF', 'ON（オートセーブON時）']),
     ('キービームの長さ', K_PCT, C_BEAM, 0, 100, 1, 10, None),
     ('レーン背景の明るさ', K_PCT, C_LANE, 0, 100, 1, 10, None),
     ('タイミング調整', K_MS, 'adj', -60, 60, 1, 4, None),
@@ -193,7 +166,7 @@ ITEMS = [
 ITEM_SIZE = 20
 TITLE = 'MOD メニュー'
 INFO = '前回の自動ハイスピード'
-FOOTER = ['緑：項目　青：増減　黄：大きく増減', '赤 または 2+4+6+8：閉じる']
+FOOTER = ['緑：項目　青：増減　黄：大きく増減', '赤 または 2+4+6：閉じる']
 BOX = (40, 16, 472, 424)
 X_LABEL, X_VALUE, Y_TITLE, Y_ITEM, DY = 60, 290, 26, 50, 23
 Y_INFO, Y_FOOT = Y_ITEM + DY * len(ITEMS) + 6, Y_ITEM + DY * len(ITEMS) + 30
@@ -265,26 +238,6 @@ def _mask_to_rects(mask):
     return [tuple(r) for r in out]
 
 
-def native_hs_blob(ch, outline=False):
-    """Build rect blob for one native HI-SPEED glyph (outline=True: rounded 3px dilation matching native black border)."""
-    adv, rows = NATIVE_HS_GLYPHS[ch]
-    h, w = len(rows), len(rows[0])
-    pad = 3 if outline else 0
-    grid = [[False] * (w + 2 * pad) for _ in range(h + 2 * pad)]
-    for y, line in enumerate(rows):
-        for x, c in enumerate(line):
-            if c == '#':
-                if not outline:
-                    grid[y][x] = True
-                else:
-                    for dy in range(-3, 4):
-                        for dx in range(-3, 4):
-                            if dx * dx + dy * dy <= 10:          # rounded 3px border
-                                grid[y + pad + dy][x + pad + dx] = True
-    rs = _mask_to_rects(grid)
-    return struct.pack('<HH', len(rs), adv) + b''.join(struct.pack('<4H', *r) for r in rs), len(rs)
-
-
 def blob(text, size=16, font_path=FONT, dilate=0):
     rs, adv = rects(text, size, font_path, dilate=dilate)
     return struct.pack('<HH', len(rs), adv) + b''.join(struct.pack('<4H', *r) for r in rs), len(rs)
@@ -336,12 +289,14 @@ def _lane_words():
     return out
 
 
-def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
+def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_labels=None, slotmap=0):
     """cfg: VA of the CFG_SIZE settings bytes inside the save data; adj: VA of the judge-adjust byte.
     bpm_tab: optional VA of u16[bpm_count] table holding each song's main/max/min BPM.
-    csel: optional (grid_ver_va, cver_list) for green-button character version switching."""
+    csel: optional (grid_ver_va, cver_list, chain_va, n_chars, csel_buf_va) for green-button character version switching."""
     # ---- data
     st = ext.va(ext.alloc(STATE_SIZE, 16))
+    as_par = ext.alloc(0x30, 16)                            # オートセーブのスレッドの ThreadParam
+    as_stk = ext.va(ext.alloc(AS_STACK, 16))
     dtab = ext.va(ext.put(b''.join(struct.pack('<d', i / 10) for i in range(101)), 16))
     dtab2 = ext.va(ext.put(b''.join(struct.pack('<d', max(i / 10 - 0.5, 1.2)) for i in range(101)), 16))
     nrect = 0
@@ -362,17 +317,12 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
 
     small = glyph_table(16, [chr(c) for c in range(0x20, 0x80)])
 
-    def hs_glyph_table(outline=False):
-        nonlocal nrect
-        tab = [0] * 128
-        for c in NATIVE_HS_GLYPHS:
-            b, n = native_hs_blob(c, outline=outline)
-            nrect += n
-            tab[ord(c)] = ext.va(ext.put(b, 4))
-        return ext.va(ext.put(struct.pack('<128I', *tab), 4))
-
-    big = hs_glyph_table(outline=False)
-    big_out = hs_glyph_table(outline=True)
+    # ハイスピードの値の絵（hslabel.py）: 項目 = u16 シート、u16 ページ（0 から）、u32 位置の表、u32 絵、u32 ピクセル数
+    recs = b''
+    for sh, pno, offs, ims, _ in hs_labels or ():
+        recs += struct.pack('<HHIII', sh, pno - 1, ext.va(ext.put(offs, 4)), ext.va(ext.put(b''.join(ims), 4)), len(ims[0]))
+    hs_n = len(hs_labels or ())
+    hs_tab = ext.va(ext.put(recs or bytes(HS_REC), 4))
     title, info = put_blob(TITLE), put_blob(INFO)
     footer = [put_blob(t) for t in FOOTER]
     fs_fast_b, fs_fast_n = blob('FAST', 15, FS_FONT)
@@ -386,7 +336,7 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
     fs_slow_out = ext.va(ext.put(fs_slow_ob, 4))
     fast_hw = struct.unpack_from('<H', fs_fast_b, 2)[0] // 2
     slow_hw = struct.unpack_from('<H', fs_slow_b, 2)[0] // 2
-    csel_gver, cver_list = csel if csel else (0, [])
+    csel_gver, cver_list, csel_chain, csel_nchars, csel_buf = csel if csel else (0, [], 0, 0, 0)
     cver_tab = ext.va(ext.put(bytes(cver_list), 4)) if cver_list else 0
     cver_blobs = 0
     if cver_list:
@@ -445,12 +395,19 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
             a.op('lw', 't3', k, 't2'); a.op('sw', 't3', k, 's0')
         a.li('t2', adj); a.op('sb', 'zero', 0, 't2')         # default timing adjust = 0 ms
         L('fr_init')
+        a.op('lbu', 't0', C_HS1, 's0'); a.op('slti', 't1', 't0', HS_MIN)      # 以前の 1.0（= OFF）を 0 に
+        a.op('movn', 't0', 'zero', 't1'); a.op('sb', 't0', C_HS1, 's0')
         a.op('lbu', 't0', C_SCORE, 's0')                   # score adds from the formula
         a.li('t1', 500000); a.li('t2', 100000)
         a.op('beq', 't0', 'zero', 'fr_sc'); a.nop()
         a.li('t1', 700000); a.li('t2', 400000)
         L('fr_sc')
         a.op('sw', 't1', C_GREAT, 's0'); a.op('sw', 't2', C_GOOD, 's0')
+        # オートセーブ中: カードの状態を 1 段進める（保存画面の描画ハンドラの代わり）
+        a.op('lbu', 't0', S_AS_BUSY, 's1'); a.op('addiu', 't1', 'zero', 2)
+        a.op('bne', 't0', 't1', 'fr_nopump'); a.nop()
+        a.op('jal', SAVE_PUMP); a.nop()
+        L('fr_nopump')
         a.op('lw', 's2', GP_FRAME, 'gp')
         # menu
         a.op('lbu', 't0', S_OPEN, 's1')
@@ -464,20 +421,28 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         a.op('jal', 'menu'); a.nop()
         a.op('jal', 'finish'); a.nop()
         a.op('beq', 'zero', 'zero', 'fr_ret'); a.nop()
-        # option screen hi-speed label
+        # ハイスピードの値: 純正の ×2.5 の絵（テクスチャの控え）を実際の値に書き換える（hslabel.py）
         L('fr_opt')
+        a.op('lw', 't1', S_SEL, 's1'); a.op('subu', 't1', 's2', 't1'); a.op('sltiu', 't1', 't1', 3)
+        a.op('beq', 't1', 'zero', 'fr_nosel'); a.nop()
+        a.op('lbu', 't0', C_HS1, 's0'); a.op('lbu', 't1', C_MODE, 's0'); a.op('or', 't0', 't0', 't1')
+        a.op('beq', 't0', 'zero', 'fr_nosel'); a.nop()      # 選曲画面: 設定があればゲームの値も ON にしておく
+        a.li('t7', OPT_WORD); a.op('lw', 'v0', 0, 't7')
+        a.op('addiu', 'v1', 'zero', -0x1ffd); a.op('and', 'v0', 'v0', 'v1'); a.op('ori', 'v0', 'v0', HS_BIT)
+        a.op('sw', 'v0', 0, 't7')
+        L('fr_nosel')
         a.op('lw', 't1', S_OPT, 's1'); a.op('subu', 't1', 's2', 't1'); a.op('sltiu', 't1', 't1', 2)
         a.op('beq', 't1', 'zero', 'fr_play'); a.nop()
-        a.op('lbu', 't1', C_HS1, 's0')
-        a.op('beq', 't1', 'zero', 'fr_ret'); a.nop()
-        a.op('jal', 'begin'); a.nop()
-        a.op('jal', 'optlabel'); a.nop()
-        a.op('jal', 'finish'); a.nop()
+        a.li('a0', hs_tab); a.op('lbu', 'a1', C_HS1, 's0')
+        a.op('jal', 'hslabel'); a.nop()
         a.op('beq', 'zero', 'zero', 'fr_ret'); a.nop()
         # play screen: SELECT toggles SUDDEN+ on/off; draw SUDDEN+ / ROOF / LIFT covers
         L('fr_play')
         a.op('lw', 't1', S_PLAY, 's1'); a.op('subu', 't1', 's2', 't1'); a.op('sltiu', 't1', 't1', 3)
-        a.op('beq', 't1', 'zero', 'fr_csel'); a.nop()
+        a.op('beq', 't1', 'zero', 'fr_fsr'); a.nop()
+        for k in range(1, hs_n):
+            a.li('a0', hs_tab + HS_REC * k); a.op('lbu', 'a1', S_HSNOW, 's1')
+            a.op('jal', 'hslabel'); a.nop()
         a.op('lbu', 't0', S_SUD_INIT, 's1')
         a.op('bne', 't0', 'zero', 'fp_chk'); a.nop()
         a.op('addiu', 't0', 'zero', 1); a.op('sb', 't0', S_SUD_INIT, 's1'); a.op('sb', 't0', S_SUD_ON, 's1')
@@ -485,8 +450,17 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         a.li('t2', RAW_PAD0); a.op('lhu', 't0', 0, 't2')
         a.li('t2', RAW_PAD1); a.op('lhu', 't1', 0, 't2')
         a.op('or', 't3', 't0', 't1')                        # t3 = raw pressed (P1 | P2)
-        a.op('andi', 't0', 't3', B_SELECT_RAW)
-        a.op('beq', 't0', 'zero', 'fp_retry'); a.nop()
+        # SELECT で SUDDEN+ の ON / OFF: 押し始めの 1 回だけ切り替える（+0 / +2 のどちらで押下が出ても、
+        # 押している間に毎フレーム切り替わって状態が運任せになるのを防ぐ。実機: SELECT で付け外しできなかった）
+        a.op('or', 't4', 't3', 'zero')
+        a.li('t2', RAW_PAD0); a.op('lhu', 't0', 2, 't2'); a.op('or', 't4', 't4', 't0')
+        a.li('t2', RAW_PAD1); a.op('lhu', 't0', 2, 't2'); a.op('or', 't4', 't4', 't0')
+        a.op('andi', 't4', 't4', B_SELECT_RAW)
+        a.op('lbu', 't0', S_SELPREV, 's1')
+        a.op('sltu', 't4', 'zero', 't4')
+        a.op('sb', 't4', S_SELPREV, 's1')                   # 押している = 1
+        a.op('beq', 't4', 'zero', 'fp_retry'); a.nop()
+        a.op('bne', 't0', 'zero', 'fp_retry'); a.nop()      # 前のフレームも押していた: 切り替えない
         a.op('lbu', 't0', S_SUD_ON, 's1'); a.op('xori', 't0', 't0', 1); a.op('sb', 't0', S_SUD_ON, 's1')
         # Quick retry: if C_RETRY != 0 and START pressed while holding (any of 1,3,5,7,9) + (any of 2,4,6,8)
         L('fp_retry')
@@ -518,6 +492,20 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         L('fp_draw')
         a.op('jal', 'begin'); a.nop()
         a.op('jal', 'playcover'); a.nop()
+        a.op('jal', 'finish'); a.nop()
+        a.op('beq', 'zero', 'zero', 'fr_ret'); a.nop()
+        # リザルト画面: FAST/SLOW 表示が ON なら、リザルトの場面が動いていて画面のフェード中でないときだけ、その曲の
+        # FAST / SLOW の回数を右下に出す（前後のローディングでは場面のハンドラがないので出ない）
+        L('fr_fsr')
+        a.op('lbu', 't0', C_FS, 's0'); a.op('beq', 't0', 'zero', 'fr_csel'); a.nop()
+        a.op('lw', 't1', GP_HANDLER, 'gp')
+        a.li('t2', RESULT_LO); a.op('subu', 't1', 't1', 't2')
+        a.li('t2', RESULT_HI - RESULT_LO); a.op('sltu', 't1', 't1', 't2')
+        a.op('beq', 't1', 'zero', 'fr_csel'); a.nop()
+        a.op('lw', 't1', GP_FADE, 'gp'); a.op('lw', 't2', GP_FADE_TO, 'gp')
+        a.op('bne', 't1', 't2', 'fr_csel'); a.nop()
+        a.op('jal', 'begin'); a.nop()
+        a.op('jal', 'fsresult'); a.nop()
         a.op('jal', 'finish'); a.nop()
         a.op('beq', 'zero', 'zero', 'fr_ret'); a.nop()
         L('fr_csel')
@@ -748,21 +736,47 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         L('mn_ret')
         a.op('jr', 's6'); a.nop()
 
-        # ---- option screen label: native-style outlined pop'n digits ('×4.0'; native digits hidden in beam)
-        L('optlabel')
+        # ---- hslabel: a0 = 表の項目（シート、ページ、位置の表、絵、ピクセル数）、a1 = 値 x 10（10 未満なら何もしない）
+        # シートが載っていれば、そのページの控えに値の絵を書く
+        L('hslabel')
+        a.op('addiu', 't0', 'a1', -HL.V_MIN); a.op('sltiu', 't1', 't0', HL.V_MAX - HL.V_MIN + 1)
+        a.op('beq', 't1', 'zero', 'hl_ret'); a.nop()
+        a.op('lhu', 't1', 0, 'a0'); a.li('t2', slotmap); a.op('addu', 't2', 't2', 't1'); a.op('lbu', 't2', 0, 't2')
+        a.op('addiu', 't1', 'zero', 0xff); a.op('beq', 't1', 't2', 'hl_ret'); a.nop()
+        a.op('sll', 't1', 't2', 3); a.op('addu', 't1', 't1', 't2'); a.op('sll', 't1', 't1', 2)
+        a.li('t2', SS.SLOTS); a.op('addu', 't1', 't1', 't2'); a.op('lw', 't1', 0x10, 't1')    # 先頭のページ
+        a.op('lhu', 't2', 2, 'a0'); a.op('addu', 't1', 't1', 't2')
+        a.op('sltiu', 't2', 't1', 32); a.op('beq', 't2', 'zero', 'hl_ret'); a.nop()
+        a.li('t2', SS.PAGE_SIZE); a.op('mult', 't1', 't2'); a.op('mflo', 't1')
+        a.li('t2', SS.PAGEBUF + 0x410); a.op('addu', 't1', 't1', 't2')
+        a.op('lw', 't2', 4, 'a0'); a.op('lw', 't3', 8, 'a0'); a.op('lw', 't4', 12, 'a0')      # 位置、絵、個数
+        a.op('mult', 't0', 't4'); a.op('mflo', 't0'); a.op('addu', 't3', 't3', 't0')
+        L('hl_loop')
+        a.op('lw', 't5', 0, 't2'); a.op('addu', 't5', 't5', 't1')
+        a.op('lbu', 't6', 0, 't3'); a.op('sb', 't6', 0, 't5')
+        a.op('addiu', 't2', 't2', 4); a.op('addiu', 't4', 't4', -1)
+        a.op('bgtz', 't4', 'hl_loop')
+        a.op('addiu', 't3', 't3', 1)
+        L('hl_ret')
+        a.op('jr', 'ra'); a.nop()
+
+        # ---- fsresult: リザルト画面の下に「FAST n」「SLOW n」（色は判定位置の FAST / SLOW 表示と同じ）
+        L('fsresult')
         a.move('s6', 'ra')
-        a.op('addiu', 's4', 's1', S_VBUF)
-        ch('x')
-        a.op('lbu', 'v0', C_HS1, 's0'); hs_text('v0')
-        a.op('sb', 'zero', 0, 's4')
         a.li('t8', BLACK); a.op('jal', 'color'); a.nop()
-        a.op('addiu', 'a0', 's1', S_VBUF); a.op('addiu', 'a1', 'zero', HS_LABEL_XY[0] - 3)
-        a.op('addiu', 'a2', 'zero', HS_LABEL_XY[1] - 3)
-        a.li('a3', big_out); a.op('jal', 'str'); a.nop()
-        a.li('t8', 0x80fff618); a.op('jal', 'color'); a.nop()
-        a.op('addiu', 'a0', 's1', S_VBUF); a.op('addiu', 'a1', 'zero', HS_LABEL_XY[0])
-        a.op('addiu', 'a2', 'zero', HS_LABEL_XY[1])
-        a.li('a3', big); a.op('jal', 'str'); a.nop()
+        for reg, v in zip(('a0', 'a1', 'a2', 'a3'), FSR_BOX):
+            a.op('addiu', reg, 'zero', v)
+        a.op('jal', 'rect'); a.nop()
+        for k, (label, x, col) in enumerate((('FAST ', FSR_FAST_X, 0x80ffffa0), ('SLOW ', FSR_SLOW_X, 0x808080ff))):
+            a.op('addiu', 's4', 's1', S_VBUF)
+            for c in label:
+                ch(c)
+            a.op('lhu', 'a0', S_FS_CNT + 2 * k, 's1'); a.op('jal', 'num'); a.nop()
+            a.op('sb', 'zero', 0, 's4')
+            a.li('t8', col); a.op('jal', 'color'); a.nop()
+            a.op('addiu', 'a0', 's1', S_VBUF); a.op('addiu', 'a1', 'zero', x)
+            a.op('addiu', 'a2', 'zero', FSR_Y)
+            a.li('a3', small); a.op('jal', 'str'); a.nop()
         a.op('jr', 's6'); a.nop()
 
         # ---- playcover: SUDDEN+ (-270..+90 -> val+287 units) / ROOF (0..400 units) and LIFT (-200..0 -> -val units)
@@ -782,15 +796,22 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         a.move('s4', 't1'); a.op('addiu', 's7', 'zero', 1)
         L('pc_top')
         a.op('blez', 's4', 'pc_lift'); a.nop()
-        # top_y = (s4 * 222) >> 8  (222 = 256 - 32 - 2; 389 -> 337 px, 400 -> 346 px covering judge line 338)
-        a.op('sll', 't0', 's4', 5); a.op('sll', 't1', 's4', 1); a.op('addu', 't0', 't0', 't1')
+        # カバーは曲名の帯の下（ROOF_Y0）から: bottom_y = ROOF_Y0 + (s4 * 203) >> 8
+        # （203 = 256 - 53。389 -> 338 px・400 -> 347 px で判定線 338 付近は以前の (s4 * 222) >> 8 と同じ。
+        # 以前は y = 0 から塗っていて、ROOF / SUDDEN+ でプレイ画面上の曲名が隠れていた）
+        a.op('sll', 't0', 's4', 5); a.op('sll', 't1', 's4', 4); a.op('addu', 't0', 't0', 't1')
+        a.op('sll', 't1', 's4', 2); a.op('addu', 't0', 't0', 't1')
+        a.op('addu', 't0', 't0', 's4')                      # t0 = s4 * 53
         a.op('sll', 's4', 's4', 8); a.op('subu', 's4', 's4', 't0'); a.op('srl', 's4', 's4', 8)
-        a.op('slti', 't0', 's4', 2); a.op('addiu', 't1', 'zero', 2); a.op('movn', 's4', 't1', 't0')
+        a.op('addiu', 's4', 's4', ROOF_Y0)
+        a.op('slti', 't0', 's4', ROOF_Y0 + 2); a.op('bne', 't0', 'zero', 'pc_lift'); a.nop()
         a.li('t8', BLACK); a.op('jal', 'color'); a.nop()
-        a.op('addiu', 'a0', 'zero', LANE_X0); a.op('addu', 'a1', 'zero', 'zero')
+        a.op('addiu', 'a0', 'zero', LANE_X0); a.op('addiu', 'a1', 'zero', ROOF_Y0)
         a.op('addiu', 'a2', 'zero', LANE_X1); a.move('a3', 's4')
         a.op('jal', 'rect'); a.nop()
-        a.li('t8', GRAY); a.li('t0', CYAN); a.op('movn', 't8', 't0', 's7')
+        # 下端の線は SUDDEN+ のとき（水色）だけ。ROOF は全部黒で線なし（ユーザー指定）
+        a.op('beq', 's7', 'zero', 'pc_lift'); a.nop()
+        a.li('t8', WHITE)                                   # SUDDEN+ の下端の線は白（ユーザー指定）
         a.op('jal', 'color'); a.nop()
         a.op('addiu', 'a0', 'zero', LANE_X0); a.op('addiu', 'a1', 's4', -2)
         a.op('addiu', 'a2', 'zero', LANE_X1); a.move('a3', 's4')
@@ -802,11 +823,6 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         a.op('sll', 't0', 's4', 5); a.op('sll', 't1', 's4', 1); a.op('addu', 't0', 't0', 't1')
         a.op('sll', 's4', 's4', 8); a.op('subu', 's4', 's4', 't0'); a.op('srl', 's4', 's4', 8)
         a.move('s7', 's4')
-        a.op('addiu', 't0', 'zero', Y_JUDGE); a.op('subu', 's4', 't0', 's4')   # s4 = lifted judge Y
-        a.li('t8', BLACK); a.op('jal', 'color'); a.nop()
-        a.op('addiu', 'a0', 'zero', LANE_X0); a.op('addiu', 'a1', 's4', 10)
-        a.op('addiu', 'a2', 'zero', LANE_X1); a.op('addiu', 'a3', 'zero', 370)
-        a.op('jal', 'rect'); a.nop()
         # Per-zone (Left / Center / Right) FAST / SLOW indicators right above each judgment column
         # Enable GS alpha blending (PRIM = 0x246, ABE=1) for smooth fade-out synced with judgment text.
         L('pc_fs')
@@ -879,6 +895,9 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         a.op('sw', 't0', _lo(st + S_SEL), 'at')
         a.op('lui', 'at', _hi(st + S_RETRY))
         a.op('sb', 'zero', _lo(st + S_RETRY), 'at')
+        a.op('lui', 'at', _hi(st + S_FS_CNT))
+        a.op('sh', 'zero', _lo(st + S_FS_CNT), 'at')       # FAST / SLOW の回数を 0 に
+        a.op('sh', 'zero', _lo(st + S_FS_CNT + 2), 'at')
         a.op('j', SEL_HANDLER); a.nop()
 
         # ======== main-loop pad hook (jal at 0x142dc0, right after 0x142860 and BEFORE 0x13e800):
@@ -990,14 +1009,12 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
             a.op('addiu', 'v0', 'v0', 1); a.op('srl', 't4', 'v0', 1)
             a.op('slti', 'v0', 't4', 10); a.op('addiu', 'v1', 'zero', 10); a.op('movn', 't4', 'v1', 'v0')
             a.op('slti', 'v0', 't4', 101); a.op('addiu', 'v1', 'zero', 100); a.op('movz', 't4', 'v1', 'v0')
+            a.op('slti', 'v0', 't4', HS_MIN); a.op('movn', 't4', 'zero', 'v0')       # 1.0 = OFF
             a.op('sb', 't4', C_HS1, 's0')
             a.op('sb', 't4', S_LASTHS, 's1'); a.op('sh', 't9', S_LASTBPM, 's1')
             a.op('addiu', 'v0', 'zero', 1); a.op('sb', 'v0', S_OPT_AUTO, 's1')
             # Sync OPT_WORD native hi-speed bit to nearest lower native step
-            a.op('addiu', 't6', 't4', -15); a.op('slt', 'v0', 't6', 'zero'); a.op('movn', 't6', 'zero', 'v0')
-            a.op('addiu', 'v0', 'zero', 5); a.op('divu', 't6', 'v0'); a.op('mflo', 't6')
-            a.op('slti', 'v0', 't6', 10); a.op('addiu', 'v1', 'zero', 9); a.op('movz', 't6', 'v1', 'v0')
-            a.op('addiu', 't5', 'zero', 4); a.op('sllv', 't5', 't5', 't6')
+            a.op('addiu', 't5', 'zero', HS_BIT); a.op('movz', 't5', 'zero', 't4')
             a.li('t7', OPT_WORD); a.op('lw', 'v0', 0, 't7')
             a.op('addiu', 'v1', 'zero', -0x1ffd); a.op('and', 'v0', 'v0', 'v1'); a.op('or', 'v0', 'v0', 't5')
             a.op('sw', 'v0', 0, 't7')
@@ -1006,10 +1023,7 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         # the 'HI-SPEED' capsule (not 'HI-SPEED OFF') cleanly underneath our '×X.Y' label.
         a.op('lbu', 't4', C_HS1, 's0')
         a.op('beq', 't4', 'zero', 'op_sync_done'); a.nop()
-        a.op('addiu', 't6', 't4', -15); a.op('slt', 'v0', 't6', 'zero'); a.op('movn', 't6', 'zero', 'v0')
-        a.op('addiu', 'v0', 'zero', 5); a.op('divu', 't6', 'v0'); a.op('mflo', 't6')
-        a.op('slti', 'v0', 't6', 10); a.op('addiu', 'v1', 'zero', 9); a.op('movz', 't6', 'v1', 'v0')
-        a.op('addiu', 't5', 'zero', 4); a.op('sllv', 't5', 't5', 't6')
+        a.op('addiu', 't5', 'zero', HS_BIT)
         a.li('t7', OPT_WORD); a.op('lw', 'v0', 0, 't7')
         a.op('addiu', 'v1', 'zero', -0x1ffd); a.op('and', 'v0', 'v0', 'v1'); a.op('or', 'v0', 'v0', 't5')
         a.op('sw', 'v0', 0, 't7')
@@ -1036,22 +1050,19 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         L('op_step')
         a.op('lbu', 't4', C_HS1, 's0')
         a.op('bgtz', 'a1', 'op_inc'); a.nop()
-        a.op('addiu', 't4', 't4', -1)                          # down: OFF -> 10.0, 1.0 -> OFF
+        a.op('addiu', 't4', 't4', -1)                          # down: OFF -> 10.0, 1.1 -> OFF
         a.op('slt', 'v0', 't4', 'zero'); a.op('addiu', 'v1', 'zero', 100); a.op('movn', 't4', 'v1', 'v0')
-        a.op('xori', 'v0', 't4', 9); a.op('movz', 't4', 'zero', 'v0')
+        a.op('slti', 'v0', 't4', HS_MIN); a.op('movn', 't4', 'zero', 'v0')
         a.op('beq', 'zero', 'zero', 'op_set'); a.nop()
         L('op_inc')
-        a.op('addiu', 't4', 't4', 1)                           # up: OFF -> 1.0, 10.0 -> OFF
-        a.op('xori', 'v0', 't4', 1); a.op('addiu', 'v1', 'zero', 10); a.op('movz', 't4', 'v1', 'v0')
+        a.op('addiu', 't4', 't4', 1)                           # up: OFF -> 1.1, 10.0 -> OFF
+        a.op('slti', 'v0', 't4', HS_MIN); a.op('addiu', 'v1', 'zero', HS_MIN); a.op('movn', 't4', 'v1', 'v0')
         a.op('xori', 'v0', 't4', 101); a.op('movz', 't4', 'zero', 'v0')
         L('op_set')
         a.op('sb', 't4', C_HS1, 's0')
         a.op('addu', 't5', 'zero', 'zero')                   # the game's option bits: nearest lower step
         a.op('beq', 't4', 'zero', 'op_word'); a.nop()
-        a.op('addiu', 't6', 't4', -15); a.op('slt', 'v0', 't6', 'zero'); a.op('movn', 't6', 'zero', 'v0')
-        a.op('addiu', 'v0', 'zero', 5); a.op('divu', 't6', 'v0'); a.op('mflo', 't6')
-        a.op('slti', 'v0', 't6', 10); a.op('addiu', 'v1', 'zero', 9); a.op('movz', 't6', 'v1', 'v0')
-        a.op('addiu', 't5', 'zero', 4); a.op('sllv', 't5', 't5', 't6')
+        a.op('addiu', 't5', 'zero', HS_BIT)
         L('op_word')
         a.li('t7', OPT_WORD); a.op('lw', 'v0', 0, 't7')
         a.op('addiu', 'v1', 'zero', -0x1ffd); a.op('and', 'v0', 'v0', 'v1'); a.op('or', 'v0', 'v0', 't5')
@@ -1158,6 +1169,17 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         a.op('slti', 'v0', 't2', 101); a.op('addiu', 'v1', 'zero', 100); a.op('movz', 't2', 'v1', 'v0')
         a.op('sb', 't2', S_LASTHS, 't1'); a.op('sh', 't9', S_LASTBPM, 't1')
         L('sp_have')
+        a.op('bne', 's4', 'zero', 'sp_p2'); a.nop()
+        a.op('sb', 't2', S_HSNOW, 't1')                      # 1P: 表示用の値とゲームの値（×2.5 の段か OFF）
+        a.op('addu', 'a2', 'zero', 'zero'); a.op('slti', 'v0', 't2', HS_MIN)
+        a.op('bne', 'v0', 'zero', 'sp_off'); a.nop()
+        a.op('addiu', 'a2', 'zero', HS_BIT)
+        L('sp_off')
+        a.op('beq', 't2', 'zero', 'sp_p2'); a.nop()          # 設定 OFF: ゲームの値のまま
+        a.li('t7', OPT_WORD); a.op('lw', 'v0', 0, 't7')
+        a.op('addiu', 'v1', 'zero', -0x1ffd); a.op('and', 'v0', 'v0', 'v1'); a.op('or', 'v0', 'v0', 'a2')
+        a.op('sw', 'v0', 0, 't7')
+        L('sp_p2')
         a.op('sll', 't3', 's4', 2); a.op('addu', 't3', 't3', 't1')
         a.op('beq', 't2', 'zero', 'sp_ret')                  # OFF: the game's own value
         a.op('sw', 'zero', S_OVR, 't3')
@@ -1188,11 +1210,48 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
             a.op('lui', 'at', _hi(st + S_PLAY))
             a.op('lw', dst, GP_FRAME, 'gp')
             a.op('sw', dst, _lo(st + S_PLAY), 'at')
-            a.op('jr', 'ra')
+            a.op('beq', 'zero', 'zero', 'lift_cover')
             a.op('lui', dst, Y_JUDGE)
 
         emit_stamp('lift_v1', 'v1')
         emit_stamp('lift_v0', 'v0')
+
+        # LIFT のカバー（判定ラインの下の黒い四角）を、ゲームの描画リスト（0x1a61330）の優先順位 LIFT_COVER_PRIO に入れる
+        # （レーンの絵 0x38 より手前、ゲージ 0x35 / 0x36・判定文字 0x23・ボム 0x1f より奥）。最前面に描くとボムの下半分が
+        # 隠れる。1 フレームに 1 回。at 以外のレジスタは変えない。パケットの形はゲームの塗りつぶし（0x1a61380 のもの）と同じ
+        L('lift_cover')
+        a.op('lui', 'at', _hi(cfg + C_LIFT)); a.op('lh', 'at', _lo(cfg + C_LIFT), 'at')
+        a.op('bltz', 'at', 'lc_go'); a.nop()
+        a.op('jr', 'ra'); a.nop()
+        L('lc_go')
+        CR = ['t0', 't1', 't2', 't3']
+        save(CR, 0x40)
+        a.li('t0', st); a.op('lw', 't1', GP_FRAME, 'gp'); a.op('lw', 't2', S_COVER, 't0')
+        a.op('beq', 't1', 't2', 'lc_ret'); a.nop()
+        a.op('sw', 't1', S_COVER, 't0')
+        a.op('subu', 't0', 'zero', 'at')                    # 0..200
+        a.op('sll', 't1', 't0', 5); a.op('sll', 't2', 't0', 1); a.op('addu', 't1', 't1', 't2')
+        a.op('sll', 't0', 't0', 8); a.op('subu', 't0', 't0', 't1'); a.op('srl', 't0', 't0', 8)    # 持ち上げた px
+        a.op('addiu', 't1', 'zero', Y_JUDGE + 10); a.op('subu', 't1', 't1', 't0')
+        a.op('sll', 't1', 't1', 4); a.op('addiu', 't1', 't1', 0x7200)                            # 上端 y（GS 座標）
+        a.li('t0', DRAW_LIST); a.op('lw', 't2', 0xc, 't0'); a.op('lw', 't3', 4, 't0')
+        a.op('addiu', 't3', 't3', 16 * LIFT_COVER_PRIO)
+        a.op('addiu', 'at', 't2', 0x90); a.op('sw', 'at', 0xc, 't0')
+        a.li('t0', 0x20000008); a.op('sw', 't0', 0, 't2')
+        a.op('lw', 't0', 4, 't3'); a.op('sw', 't0', 4, 't2'); a.op('sw', 't2', 4, 't3')
+        words = {0x10: 0x8001, 0x14: 0x70a34000, 0x18: 0x04141eee, 0x20: 0x44, 0x28: 0x42, 0x30: 0x01ff0000,
+                 0x34: 0x01bf0000, 0x38: 0x40, 0x48: 0x22, 0x5c: 0x80, 0x60: 0x7000 + 16 * LANE_X0, 0x68: 0x10,
+                 0x7c: 0x80, 0x80: 0x7000 + 16 * LANE_X1, 0x84: 0x7200 + 16 * 380, 0x88: 0x10}
+        for o in range(8, 0x90, 4):
+            if o == 0x64:
+                a.op('sw', 't1', o, 't2')
+            elif o in words:
+                a.li('t0', words[o]); a.op('sw', 't0', o, 't2')
+            else:
+                a.op('sw', 'zero', o, 't2')
+        L('lc_ret')
+        restore(CR, 0x40)
+        a.op('jr', 'ra'); a.nop()
 
         # ======== COOL (jal at 0x179E2C): v0 = 1 when -N <= s1 <= N
         L('cool')
@@ -1227,6 +1286,10 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         a.op('slt', 'v0', 's1', 'zero')                       # 1 if s1 < 0 (FAST), 0 if s1 > 0 (SLOW)
         a.op('subu', 'v0', 'zero', 'v0'); a.op('addiu', 'v0', 'v0', 2)  # 1 = FAST, 2 = SLOW
         a.op('sb', 'v0', 0, 'at')
+        # 回数: S_FS_CNT + 2 * (dir - 1) の u16 を 1 増やす（リザルトに表示）
+        a.op('sll', 'at', 'v0', 1)
+        a.li('v0', st + S_FS_CNT - 2); a.op('addu', 'at', 'at', 'v0')
+        a.op('lhu', 'v0', 0, 'at'); a.op('addiu', 'v0', 'v0', 1); a.op('sh', 'v0', 0, 'at')
         # store GP_FRAME at S_FS_FRAME + 4 * zone
         a.op('lbu', 'v0', 0xf, 's0')
         a.op('sltiu', 'at', 'v0', 3); a.op('bne', 'at', 'zero', 'fs_fz0'); a.nop()
@@ -1277,12 +1340,36 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
                 a.op('lbu', 't2', _lo(cfg + C_BEAM), 't2')
             else:
                 a.word(w)
-        # Unified LIFT shift: shifts notes, measure lines, judge line, bombs, judge text, combo, key beams
+        # LIFT で動かすのは優先順位（描画リストの番号、呼び出し元から 0x190(sp)）で選んだものだけ:
+        # ノーツ 0x3c・キービーム 0x3e・判定ライン 0x42・判定文字 0x23・ボム 0x1f（対戦は 0x0f）など。
+        # レーン背景・ロゴ・ボタン（0x52）、曲名（0x58）、枠（0x59）、READY 等（0x1e 以下）、ゲージ（0x30〜0x38）は動かさない
+        def lift_scissor(sp_off, pk, lab):
+            # ボム（0x1f / 0x0f）の描画範囲（パケット +0x80 の SCISSOR、+0x84 = y0）は元の位置のボムの上端から下だけなので、
+            # 持ち上げた分だけ y0 も上げる（そのままだと上半分が切れる）。t0 = lift << 4
+            a.op('lw', 't1', sp_off, 'sp'); a.op('addiu', 't2', 'zero', 0x1f); a.op('beq', 't1', 't2', lab); a.nop()
+            a.op('addiu', 't2', 'zero', 0x0f); a.op('bne', 't1', 't2', lab + '_no'); a.nop()
+            L(lab)
+            a.op('lhu', 't1', 0x84, pk); a.op('srl', 't2', 't0', 4); a.op('subu', 't1', 't1', 't2')
+            a.op('slt', 't2', 't1', 'zero'); a.op('movn', 't1', 'zero', 't2'); a.op('sh', 't1', 0x84, pk)
+            L(lab + '_no')
+
+        def lift_prio(sp_off, ok, ng):
+            a.op('lw', 't1', sp_off, 'sp')
+            a.op('addiu', 't2', 't1', -0x1f); a.op('sltiu', 't2', 't2', 0x30 - 0x1f)
+            a.op('bne', 't2', 'zero', ok); a.nop()
+            a.op('addiu', 't2', 't1', -0x39); a.op('sltiu', 't2', 't2', 0x50 - 0x39)
+            a.op('bne', 't2', 'zero', ok); a.nop()
+            a.op('addiu', 't2', 'zero', 0x0f); a.op('bne', 't1', 't2', ng); a.nop()
+            L(ok)
+
         a.op('lui', 't0', _hi(cfg + C_LIFT)); a.op('lh', 't0', _lo(cfg + C_LIFT), 't0')
         a.op('bgez', 't0', 'bm_opt'); a.nop()
         a.op('lui', 't1', _hi(st + S_PLAY)); a.op('lw', 't1', _lo(st + S_PLAY), 't1')
         a.op('lw', 't2', GP_FRAME, 'gp'); a.op('subu', 't2', 't2', 't1')
         a.op('sltiu', 't2', 't2', 3); a.op('beq', 't2', 'zero', 'bm_opt'); a.nop()
+        lift_prio(0x190, 'bm_prio', 'bm_done')
+        for v in (0x1f, 0x0f):                              # ボムはレーンの左右にはみ出す: 範囲を見ずに動かす
+            a.op('addiu', 't2', 'zero', v); a.op('beq', 't1', 't2', 'bm_shift'); a.nop()
         a.op('lw', 't1', 0xc0, 's2'); a.op('lw', 't2', 0xf0, 's2')
         a.op('ori', 't3', 'zero', 0x7780); a.op('sltu', 't3', 't1', 't3')
         a.op('bne', 't3', 'zero', 'bm_done'); a.nop()         # x0 < 0x7780 (left of lane)
@@ -1304,28 +1391,11 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         a.op('sll', 't3', 't0', 5); a.op('sll', 't1', 't0', 1); a.op('addu', 't3', 't3', 't1')
         a.op('sll', 't0', 't0', 8); a.op('subu', 't0', 't0', 't3'); a.op('srl', 't0', 't0', 8)
         a.op('sll', 't0', 't0', 4)                            # lift_gs = lift_px << 4
+        lift_scissor(0x190, 's2', 'bm_sc')
         a.op('lw', 't1', 0xc4, 's2'); a.op('subu', 't1', 't1', 't0'); a.op('sw', 't1', 0xc4, 's2')
         a.op('lw', 't2', 0xf4, 's2'); a.op('subu', 't2', 't2', 't0'); a.op('sw', 't2', 0xf4, 's2')
         a.op('beq', 'zero', 'zero', 'bm_done'); a.nop()
-        # Option screen: hide ONLY the separate native 45x26 '×1.0..×6.0' sprite (x0 >= 380 / 0x87c0),
-        # leaving the blue capsule pill and 'HI-SPEED' label completely intact underneath!
         L('bm_opt')
-        a.op('lui', 't0', _hi(cfg + C_HS1)); a.op('lbu', 't0', _lo(cfg + C_HS1), 't0')
-        a.op('beq', 't0', 'zero', 'bm_done'); a.nop()
-        a.op('lui', 't1', _hi(st + S_OPT)); a.op('lw', 't1', _lo(st + S_OPT), 't1')
-        a.op('lw', 't2', GP_FRAME, 'gp'); a.op('subu', 't2', 't2', 't1')
-        a.op('sltiu', 't2', 't2', 2); a.op('beq', 't2', 'zero', 'bm_done'); a.nop()
-        a.op('lw', 't1', 0xc4, 's2'); a.op('lw', 't2', 0xf4, 's2')
-        a.op('ori', 't3', 'zero', 0x7d80); a.op('sltu', 't3', 't1', 't3')
-        a.op('bne', 't3', 'zero', 'bm_done'); a.nop()         # y0 < 184
-        a.op('ori', 't3', 'zero', 0x8000); a.op('sltu', 't3', 't3', 't2')
-        a.op('bne', 't3', 'zero', 'bm_done'); a.nop()         # y1 > 224
-        a.op('lw', 't1', 0xc0, 's2'); a.op('lw', 't2', 0xf0, 's2')
-        a.op('ori', 't3', 'zero', 0x87c0); a.op('sltu', 't3', 't1', 't3')
-        a.op('bne', 't3', 'zero', 'bm_done'); a.nop()         # x0 < 380 (keep blue pill & HI-SPEED intact)
-        a.op('ori', 't3', 'zero', 0x8c80); a.op('sltu', 't3', 't3', 't2')
-        a.op('bne', 't3', 'zero', 'bm_done'); a.nop()         # x1 > 456
-        a.op('sw', 't1', 0xf0, 's2')                          # hide native '×1.0..×6.0' sprite (x1 = x0)
         L('bm_done')
         a.op('addiu', 'v1', 'zero', 0x10)
         a.op('j', 0x138d30); a.nop()
@@ -1338,6 +1408,9 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         a.op('lui', 't1', _hi(st + S_PLAY)); a.op('lw', 't1', _lo(st + S_PLAY), 't1')
         a.op('lw', 't2', GP_FRAME, 'gp'); a.op('subu', 't2', 't2', 't1')
         a.op('sltiu', 't2', 't2', 3); a.op('beq', 't2', 'zero', 'ql_done'); a.nop()
+        lift_prio(0x220, 'ql_prio', 'ql_done')
+        for v in (0x1f, 0x0f):
+            a.op('addiu', 't2', 'zero', v); a.op('beq', 't1', 't2', 'ql_shift'); a.nop()
         # Center X = (x0 + x1 + x2 + x3) >> 2 inside play lane (128..380 -> 0x7800..0x87c0)
         a.op('lw', 't1', 0xd0, 's1'); a.op('lw', 't2', 0x100, 's1'); a.op('addu', 't1', 't1', 't2')
         a.op('lw', 't2', 0x130, 's1'); a.op('addu', 't1', 't1', 't2')
@@ -1354,11 +1427,13 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         a.op('bne', 'v1', 'zero', 'ql_done'); a.nop()
         a.op('ori', 't2', 'zero', 0x8880); a.op('sltu', 'v1', 't1', 't2')
         a.op('beq', 'v1', 'zero', 'ql_done'); a.nop()
+        L('ql_shift')
         # lift_gs = ((-LIFT * 222) >> 8) << 4
         a.op('subu', 't0', 'zero', 't0')
         a.op('sll', 't1', 't0', 5); a.op('sll', 't2', 't0', 1); a.op('addu', 't1', 't1', 't2')
         a.op('sll', 't0', 't0', 8); a.op('subu', 't0', 't0', 't1'); a.op('srl', 't0', 't0', 8)
         a.op('sll', 't0', 't0', 4)
+        lift_scissor(0x220, 's1', 'ql_sc')
         for yoff in (0xd4, 0x104, 0x134, 0x164):
             a.op('lw', 't1', yoff, 's1'); a.op('subu', 't1', 't1', 't0'); a.op('sw', 't1', yoff, 's1')
         L('ql_done')
@@ -1371,6 +1446,8 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         a.op('lui', 't0', _hi(st + S_RETRY)); a.op('lbu', 't1', _lo(st + S_RETRY), 't0')
         a.op('beq', 't1', 'zero', 'rt_exit'); a.nop()
         a.op('sb', 'zero', _lo(st + S_RETRY), 't0')
+        a.op('lui', 't0', _hi(st + S_FS_CNT))              # やり直し: FAST / SLOW の回数を 0 に
+        a.op('sh', 'zero', _lo(st + S_FS_CNT), 't0'); a.op('sh', 'zero', _lo(st + S_FS_CNT + 2), 't0')
         a.op('ld', 'ra', 0x10, 'sp'); a.op('lq', 's0', 0, 'sp')
         a.op('lw', 'a0', -0x76e0, 'gp')
         a.op('j', PLAY_MAIN)
@@ -1380,6 +1457,56 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
         a.op('lb', 'v0', -0x75e4, 'gp')
         a.op('jr', 'ra')
         a.op('addiu', 'sp', 'sp', 32)
+
+        # ======== 1 曲ごとのオートセーブ
+        # リザルトの最初（jal 0x156820 の代わり）: 成績を書いた後、MOD の設定とゲームのオートセーブが両方 ON なら
+        # 保存用のスレッドを始める
+        def busy(reg):
+            a.op('lui', 't0', _hi(st + S_AS_BUSY)); a.op('sb', reg, _lo(st + S_AS_BUSY), 't0')
+
+        L('as_result')
+        a.op('addiu', 'sp', 'sp', -16); a.op('sd', 'ra', 0, 'sp')
+        a.op('jal', RESULT_INIT); a.nop()
+        for va in (cfg + C_AUTOSAVE, adj + AUTOSAVE_ON_FROM_ADJ):
+            a.op('lui', 't0', _hi(va)); a.op('lbu', 't1', _lo(va), 't0')
+            a.op('beq', 't1', 'zero', 'as_out'); a.nop()
+        a.op('lui', 't0', _hi(st + S_AS_BUSY)); a.op('lbu', 't1', _lo(st + S_AS_BUSY), 't0')
+        a.op('bne', 't1', 'zero', 'as_out'); a.nop()
+        a.op('addiu', 't1', 'zero', 1); busy('t1')
+        a.li('a0', ext.va(as_par)); a.op('sw', 'gp', 0x10, 'a0')
+        a.op('jal', THREAD_CREATE); a.nop()
+        a.op('slt', 't1', 'v0', 'zero'); a.op('bne', 't1', 'zero', 'as_fail'); a.nop()
+        a.move('a0', 'v0')
+        a.op('jal', THREAD_START); a.op('addu', 'a1', 'zero', 'zero')
+        a.op('slt', 't1', 'v0', 'zero'); a.op('beq', 't1', 'zero', 'as_out'); a.nop()
+        L('as_fail')
+        busy('zero')
+        L('as_out')
+        a.op('ld', 'ra', 0, 'sp')
+        a.op('jr', 'ra'); a.op('addiu', 'sp', 'sp', 16)
+
+        # 保存用のスレッドの本体
+        L('as_thread')
+        a.op('addiu', 'sp', 'sp', -16)
+        a.op('jal', SAVE_OPEN); a.nop()
+        a.op('addiu', 't1', 'zero', 2); busy('t1')
+        a.op('jal', SAVE_BODY); a.op('addiu', 'a0', 'zero', 1)
+        a.op('addiu', 't1', 'zero', 1); busy('t1')
+        a.op('jal', SAVE_CLOSE); a.nop()
+        busy('zero')
+        a.op('j', THREAD_EXIT_DELETE); a.nop()
+
+        # リザルトの終わり（jal 0x1345e0 の代わり）: 保存が終わるまで待つ
+        L('as_join')
+        a.op('addiu', 'sp', 'sp', -16); a.op('sd', 'ra', 0, 'sp')
+        L('as_wait')
+        a.op('lui', 't0', _hi(st + S_AS_BUSY)); a.op('lbu', 't1', _lo(st + S_AS_BUSY), 't0')
+        a.op('beq', 't1', 'zero', 'as_done'); a.nop()
+        a.op('jal', THREAD_YIELD); a.nop()
+        a.op('beq', 'zero', 'zero', 'as_wait'); a.nop()
+        L('as_done')
+        a.op('ld', 'ra', 0, 'sp')
+        a.op('j', RESULT_END); a.op('addiu', 'sp', 'sp', 16)
 
         # ======== Free Mode COOL ON/OFF persistence (jal at 0x19f9f4 and 0x1a06e4)
         L('free_cool_load')
@@ -1409,6 +1536,53 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
             L('cg_keep')
             a.move('s2', 's3'); a.move('s1', 's6')
             a.op('j', 0x185994); a.nop()
+
+            # 色の切り替え（黄ボタン）: 行の中ではなく、同じキャラの衣装を作品順につないだ表（csel_chain:
+            # 前の番号 u16 x n、次の番号 u16 x n）で動かす。今の行のセルを次のキャラに書き換える。
+            # 2 人が同じ行にいるときに相手のキャラまで変わらないよう、列はプレイヤーごとに分ける
+            L('csel_color')
+            a.op('addiu', 't1', 'gp', CSEL_CUR_GP)
+            a.op('sll', 't0', 'a0', 2); a.op('addu', 't0', 't1', 't0'); a.op('lw', 't2', 0, 't0')   # 自分のノード
+            a.op('xori', 't3', 'a0', 1)
+            a.op('sll', 't0', 't3', 2); a.op('addu', 't0', 't1', 't0'); a.op('lw', 't4', 0, 't0')   # 相手のノード
+            a.li('t5', csel_buf)
+            a.op('lh', 't6', 0, 't2'); a.op('sll', 't7', 't6', 5); a.op('addu', 't5', 't5', 't7')   # 行の先頭
+            a.op('lh', 't7', 2, 't2'); a.op('sll', 't7', 't7', 2); a.op('addu', 't7', 't5', 't7')
+            a.op('lw', 't7', 0, 't7')                                                        # 今のキャラ
+            a.li('t8', csel_chain)
+            a.op('slt', 't9', 'a1', 'zero'); a.op('bne', 't9', 'zero', 'cc_tab'); a.nop()
+            a.li('t9', csel_chain + 2 * csel_nchars); a.move('t8', 't9')
+            L('cc_tab')
+            a.op('sll', 't7', 't7', 1); a.op('addu', 't8', 't8', 't7'); a.op('lhu', 't8', 0, 't8')  # 次のキャラ
+            a.op('beq', 't4', 'zero', 'cc_set'); a.nop()
+            a.op('lh', 't9', 0, 't4'); a.op('bne', 't9', 't6', 'cc_set'); a.nop()
+            a.op('lh', 't9', 2, 't4'); a.op('sll', 't9', 't9', 2); a.op('addu', 't9', 't5', 't9')
+            a.op('lw', 't9', 0, 't9')                                                        # 相手のキャラ
+            a.op('sll', 't7', 't3', 2); a.op('addu', 't7', 't5', 't7'); a.op('sw', 't9', 0, 't7')
+            a.op('sh', 't3', 2, 't4')
+            L('cc_set')
+            a.op('sll', 't7', 'a0', 2); a.op('addu', 't7', 't5', 't7'); a.op('sw', 't8', 0, 't7')
+            a.op('sh', 'a0', 2, 't2')
+            a.op('jr', 'ra'); a.nop()
+
+            # 開いたとき、今のキャラが絞り込んだ一覧にいなければ、絞り込みを ALL に戻して探し直す
+            L('csel_find')
+            a.op('addiu', 'sp', 'sp', -32); a.op('sd', 'ra', 0, 'sp')
+            a.op('sd', 'a0', 8, 'sp'); a.op('sd', 'a1', 16, 'sp')
+            a.op('jal', CSEL_RESET_CUR); a.nop()
+            a.op('bne', 'v0', 'zero', 'cf_out'); a.nop()
+            a.op('lui', 't0', _hi(st + S_CVER)); a.op('lbu', 't1', _lo(st + S_CVER), 't0')
+            a.op('beq', 't1', 'zero', 'cf_out'); a.nop()
+            a.op('sb', 'zero', _lo(st + S_CVER), 't0')
+            a.op('jal', CSEL_BUILD_GRID); a.nop()
+            a.op('jal', CSEL_BUILD_NODES); a.nop()
+            a.move('a0', 's1')                                 # 作り直すと 1P の位置も消えるので、1P から探し直す
+            a.op('jal', CSEL_RESET_CUR); a.op('addu', 'a1', 'zero', 'zero')
+            a.op('ld', 'a0', 8, 'sp')
+            a.op('jal', CSEL_RESET_CUR); a.op('ld', 'a1', 16, 'sp')
+            L('cf_out')
+            a.op('ld', 'ra', 0, 'sp')
+            a.op('jr', 'ra'); a.op('addiu', 'sp', 'sp', 32)
 
             # 1P char select input hook (jal at 0x184e94): green L/R switches version and rebuilds grid
             L('csel_input')
@@ -1492,12 +1666,20 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None):
     _put(elf, fo, QUAD_HOOK, j_word(A('quad_lift')), 0x24030010)
     _put(elf, fo, RETRY_HOOK, j_word(A('retry_hook')), 0xdfbf0010)
     _put(elf, fo, RETRY_HOOK + 4, 0, 0x7bb00000)
+    struct.pack_into('<6I', ext.b, as_par, 0, A('as_thread'), as_stk, AS_STACK, 0, 10)
+    _put(elf, fo, AS_RESULT_SITE, jal_word(A('as_result')), jal_word(RESULT_INIT))
+    for va in AS_JOIN_SITES:
+        _put(elf, fo, va, jal_word(A('as_join')), jal_word(RESULT_END))
     _put(elf, fo, FREE_COOL_INIT, jal_word(A('free_cool_load')), 0xaf808cb0)
     _put(elf, fo, FREE_COOL_SAVE, jal_word(A('free_cool_save')), 0x3c03001a)
     if csel_gver and cver_tab:
         _put(elf, fo, CSEL_GRID_HOOK, j_word(A('csel_grid_filter')), 0x0260902d)
         _put(elf, fo, CSEL_GRID_HOOK + 4, 0, 0x02c0882d)
         _put(elf, fo, CSEL_IN_HOOK, jal_word(A('csel_input')), jal_word(CSEL_IN_ORIG))
+        _put(elf, fo, CSEL_COLOR, j_word(A('csel_color')), 0x00043880)
+        _put(elf, fo, CSEL_COLOR + 4, 0, 0x27838a78)
+        for va in CSEL_FIND_SITES:
+            _put(elf, fo, va, jal_word(A('csel_find')), jal_word(CSEL_RESET_CUR))
     _put(elf, fo, LANE_HOOK, j_word(A('lane')), 0xae4000fc)
     for va, new_w, old_w in PROG_PATCHES:
         _put(elf, fo, va, new_w, old_w)

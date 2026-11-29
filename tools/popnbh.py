@@ -42,18 +42,27 @@ def _bh_bg_map(e):
     return _BH_BG_CACHE[eid]
 
 
-# Display names per BEST HITS! song index (BEST HITS! CHAR_TAB has no name strings)
-BH_SONG_CHAR_NAME = {
-    0: 'ミミ', 1: 'ＭＺＤ', 2: 'ファット', 3: 'キング', 4: 'リエちゃん', 5: 'サナエちゃん',
-    6: 'ＭＺＤ', 7: 'アッシュ', 8: 'ユーリ', 9: 'キャンディ', 10: 'ジュディ', 11: 'ＭＺＤ',
-    12: 'リンダ', 13: 'リンリン', 14: 'ポエット', 15: 'エレーヌ', 16: 'ＭＺＤ', 17: 'サナエちゃん',
-    18: 'ユーリ', 19: 'ＭＺＤ', 20: 'ジズ', 21: 'アッシュ', 22: 'アル', 23: 'ナイト',
-    24: 'ホセ', 25: 'ハマノフ', 26: 'サイモン', 27: 'クラフト', 28: 'ハート', 29: 'ケンジ',
-    30: 'リエちゃん', 31: 'サナエちゃん', 32: 'リエちゃん', 33: 'リエちゃん', 34: 'リエちゃん',
-    35: 'ミミ', 36: 'アッシュ', 37: '六', 38: 'キカ', 39: 'サナエちゃん', 40: 'キャンディ',
-    41: 'リエちゃん', 42: 'ユン', 43: 'ロク', 44: 'ニャミ', 45: 'ミミ', 46: 'ミミ',
-    47: 'ニャミ', 48: 'ミミ', 49: 'ＭＺＤ', 50: 'ＭＺＤ', 51: 'ＭＺＤ', 52: 'ボーイ', 53: 'エレクトロ',
+# キャラ番号（1P、偶数）-> 名前。BEST HITS! の表には名前の文字列がないので、公式ネームプレート（シート 0xbb）の表記から
+BH_CHAR_NAME = {
+    0: 'ニャミ', 2: 'ミミ', 4: 'マリィ', 6: 'キング', 8: 'リエちゃん', 10: 'リエちゃん',
+    12: 'ジャムおじさん', 14: 'バンブー', 16: 'ニャミ', 18: 'ミミ', 20: 'マリィ', 22: 'キング',
+    24: 'ジュディ', 26: 'スギくん', 28: 'レオくん', 30: 'タイマー', 32: 'ユーリ', 34: 'シンディ',
+    36: 'ケリー', 38: 'メイファ', 40: 'ニャミ', 42: 'ミミ', 44: 'マリィ', 46: 'キング',
+    48: 'リンリン', 50: 'ボーイ', 52: 'ニャミ', 54: 'ミミ', 56: 'マリィ', 58: 'キング',
+    60: 'ジュディ', 62: 'ポエット', 64: 'ユーリ', 66: 'サナエちゃん', 68: 'アッシュ', 70: 'アイス',
+    72: 'スマイル', 74: 'アントニオ', 76: 'ハマノフ', 78: 'ニャミ', 80: 'ミミ', 82: 'マリィ',
+    84: 'キング', 86: 'Mr.KK', 88: 'ショルキー', 90: 'ジュディ', 92: 'ワッキー', 94: 'ベル',
+    96: 'サナエちゃん', 98: 'リエちゃん', 100: 'スペースマコ', 102: 'アッシュ', 104: 'ニャミ', 106: 'ミミ',
+    108: 'マリィ', 110: 'キング', 112: 'バンブー', 114: '六', 116: 'トラン', 118: 'スミレ',
+    120: 'おとこマン', 122: 'タイマー', 124: 'アゲハ', 126: 'ウオヲ', 128: 'ＭＺＤ', 130: 'プリティ',
+    132: 'あんず', 134: 'ボーイ', 136: 'リデル', 138: 'ニコ', 140: 'ＭＺＤ', 142: 'ＭＺＤ',
 }
+# 143 以降は 1P / 2P の組ではない（版権曲のミミ・ニャミ）
+BH_CHAR_NAME_1 = {143: 'ニャミ', 144: 'ミミ', 145: 'ミミ', 146: 'ミミ', 147: 'ニャミ'}
+
+
+def bh_char_name(c):
+    return BH_CHAR_NAME_1.get(c) or BH_CHAR_NAME.get(c & ~1, '')
 
 
 def charbh(e, c, default_bits=0x0040, name_ptr=0):
@@ -121,7 +130,8 @@ class PBH(P8):
         rec = SONG_TAB + index * SONG_SIZE
         g = e[va2o(struct.unpack_from('<I', e, rec)[0]):].split(b'\0')[0].decode('cp932')
         self.genre = GF.full(g).encode('cp932')
-        self.title = SB.TITLE[index].encode('cp932')
+        self.title_display = SB.TITLE[index]
+        self.title = GF.to_cp932(SB.TITLE[index])
         self.group = struct.unpack_from('<I', e, rec + 0x14)[0]
         self.comment = CM.comment(CM.CBH[index]).encode('cp932')   # drawn under the banner (comments_old)
         lv = [m[1] if m[0] else 0 for m in it] + [it[0][1], it[0][1]]
@@ -134,9 +144,8 @@ class PBH(P8):
         self.char_ver = orig if isinstance(orig, int) else 7
         self.char_src = self
         self.char_ids = (u_rec[1], u_rec[2])
-        self._vnames = {0x70000000 + index: BH_SONG_CHAR_NAME.get(index, '').encode('cp932', 'replace')}
-        nptr = 0x70000000 + index
-        self.chars = [charbh(e, c, vbits, name_ptr=nptr) for c in self.char_ids]
+        self._vnames = {0x70000000 + c: bh_char_name(c).encode('cp932', 'replace') for c in self.char_ids}
+        self.chars = [charbh(e, c, vbits, name_ptr=0x70000000 + c) for c in self.char_ids]
         bg_sh = _bh_bg_map(e).get(index)
         if bg_sh is not None:
             self.bg_src, self.bg = self, bg_sh

@@ -19,13 +19,14 @@ from pak import files, pack
 from ps1lz import unpack
 from previewmix import mix_preview
 from popn8 import P8
-from popn5 import HEADER14, container, bank14_from, bgm14_ps1
+from popn5 import HEADER14, container, bank14_from, bgm14_ps1, key_volume
 import xa, tim
 import genrefont as GF
 import songs_disney as SD
 
 EXE, POPDATA, XAFILE = '/SLPM_866.70', '/POPDATA.PAK', '/PDIS_XA.PAK'
 XA_TAB, PITCH_OFF = 0x7b98c, 0x7b40c
+VOL_TAB = 0x7b824       # 曲ごとの 12 バイト表、+8 / +10 = キー音 / BGM の音量（VA 0x8008b024、REPORT 4.39）
 FPS = 60
 
 
@@ -188,7 +189,8 @@ class PDisney(P8):
         c9h = convert_chart_dp01(disc.chart_raw(base + 3), lane_shift=0)
         chart = container([c9n, c9h, c5n, None, c9n, c9h])
         km, bk = disc.files[base + 4], disc.files[base + 5]
-        self.sd_files = [bank14_from(disc, km, bk), chart, bgm14_ps1(disc, index)]
+        se_vol, bgm_vol = struct.unpack_from('<2H', disc.exe, VOL_TAB + 12 * index + 8)
+        self.sd_files = [key_volume(bank14_from(disc, km, bk), se_vol, bgm_vol), chart, bgm14_ps1(disc, index)]
         self.preview = mix_preview(*self.sd_files)
         nlv, hlv = SD.LV_N[index], SD.LV_H[index]
         b5lv = max(1, nlv - 4)

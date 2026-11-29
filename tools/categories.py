@@ -155,6 +155,39 @@ def _fetch_logo_icon(key, size=(130, 118)):
     return canvas
 
 
+def cs_emblem():
+    """キャラセレクトの作品表示の「CS」（純正の数字と同じ、太い書体・縁取り）。"""
+    from PIL import ImageDraw, ImageFilter, ImageFont
+    f = ImageFont.truetype('C:/Windows/Fonts/georgiab.ttf', 168)
+    m = Image.new('L', (420, 240), 0)
+    d = ImageDraw.Draw(m)
+    d.text((40, 10), 'CS', font=f, fill=255, stroke_width=6, stroke_fill=255)
+    black, edge = m.filter(ImageFilter.MaxFilter(41)), m.filter(ImageFilter.MaxFilter(17))
+    im = Image.new('RGBA', m.size, (0, 0, 0, 0))
+    for mask, col in ((black, (0, 0, 0, 255)), (edge, (255, 255, 255, 255)), (m, (0, 150, 230, 255))):
+        im.paste(col, (0, 0), mask)
+    return im.crop(im.getbbox())
+
+
+def version_logo(ver_n):
+    """キャラセレクトのバージョン表示に使う作品のタイトルロゴ（カテゴリ画像ではない）。
+    ローカル categoryimage/logo/<n>.png を優先し、無ければ RemyWiki 等のロゴ（_fetch_logo_icon、build/cache に保存）。
+    透明な余白は切り詰めて返す。取得できなければ None。"""
+    p = os.path.join(ROOT, 'categoryimage', 'logo', '%d.png' % ver_n)
+    im = None
+    if os.path.exists(p):
+        try:
+            im = Image.open(p).convert('RGBA')
+        except Exception:
+            im = None
+    if im is None:
+        im = _fetch_logo_icon(str(ver_n))
+    if im is None:
+        return None
+    bb = im.getbbox()
+    return im.crop(bb) if bb else im
+
+
 def _generate_badge_icon(key, size=(126, 118)):
     """Procedurally generate a clean pop'n-style category icon badge using Pillow."""
     w, h = size

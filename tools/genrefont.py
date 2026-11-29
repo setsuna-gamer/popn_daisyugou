@@ -25,6 +25,54 @@ GENRE_GAMMA = 0.90
 GENRE_YBASE = 18.8                                 # baseline row of katakana (matches native 14 rows 6..19)
 
 
+# Shift-JIS（ゲームの文字列）にない字の代用。表示用の画像は元の字で描く（pop'n 3 も「和你一起走」を「和称一起走」と表記）
+CP932_LOOKALIKE = {'你': '称'}
+
+
+def to_cp932(text):
+    """ゲームの文字列用に cp932 へ。表せない字は見た目の近い字（CP932_LOOKALIKE）、それもなければ「・」。"""
+    out = []
+    for c in text:
+        try:
+            c.encode('cp932')
+            out.append(c)
+        except UnicodeEncodeError:
+            out.append(CP932_LOOKALIKE.get(c, '・'))
+    return ''.join(out).encode('cp932')
+
+
+# 漢字・ひらがなを含むジャンル名の読み（名前順の並べ替え用）。pop'n 14 は曲のレコードのジャンル名の文字列（+0）で
+# 名前順に並べるので、漢字のままだと漢字の文字コード順の位置に固まる（ユーザー指摘: 聖闘士星矢は「セ」に来るべき）。
+# 一覧に出る画像は元の表記のまま描き、レコードの文字列だけ読みにする
+GENRE_READING = {
+    '島唄': 'シマウタ', 'ポップン体操': 'ポップンタイソウ', 'むかしばなし': 'ムカシバナシ', '仮面ライダー': 'カメンライダー',
+    'キン肉マン': 'キンニクマン', 'すきすきソング': 'スキスキソング', '魔女っ子メグ': 'マジョッコメグ',
+    'ニンジャ卍ヒーロー': 'ニンジャマンジヒーロー', '昭和ブギウギ': 'ショウワブギウギ', '大河ドラマ': 'タイガドラマ',
+    'Ａ．Ｉ．おばあちゃん': 'Ａ．Ｉ．オバアチャン', '昭和ワルツ': 'ショウワワルツ', '浪速っ子ブギ': 'ナニワッコブギ',
+    '和風プログレッシブ': 'ワフウプログレッシブ', '忍者メタル': 'ニンジャメタル', 'ハイスピード幻想チューン': 'ハイスピードゲンソウチューン',
+    '亜空間ジャズ': 'アクウカンジャズ', '彗星ＲＡＶＥ': 'スイセイＲＡＶＥ', 'おしゃまスウィング': 'オシャマスウィング',
+    '胸キュン☆マレット': 'ムネキュン☆マレット', '交響的物語': 'コウキョウテキモノガタリ', '撫子ロック': 'ナデシコロック',
+    'エレキ族': 'エレキゾク', '夏休み': 'ナツヤスミ', '青春ロック': 'セイシュンロック', '超中華流行歌曲': 'チョウチュウカリュウコウカキョク',
+    '近代絶頂音楽': 'キンダイゼッチョウオンガク', '悪魔城ドラキュラ': 'アクマジョウドラキュラ', '暗黒サイケデリック': 'アンコクサイケデリック',
+    '愛をとりもどせ！！': 'アイヲトリモドセ！！', '創聖のアクエリオン': 'ソウセイノアクエリオン', '風吹けば恋': 'カゼフケバコイ',
+    '嘘': 'ウソ', '暴れん坊将軍': 'アバレンボウショウグン', '魔法使いサリー': 'マホウツカイサリー',
+    'ひみつのアッコちゃん': 'ヒミツノアッコチャン', 'ゲゲゲの鬼太郎': 'ゲゲゲノキタロウ', 'カランコロンの歌': 'カランコロンノウタ',
+    '銀河鉄道９９９': 'ギンガテツドウ９９９', '花の子ルンルン': 'ハナノコルンルン', 'アラレちゃん': 'アラレチャン',
+    'キン肉マンＧｏＦｉｇｈｔ！': 'キンニクマンＧｏＦｉｇｈｔ！', '聖闘士星矢': 'セイントセイヤ',
+    'わらの中の七面鳥': 'ワラノナカノシチメンチョウ',
+}
+
+
+def sort_genre(genre_bytes):
+    """レコードに書くジャンル名（名前順の並べ替えに使われる）: 漢字は GENRE_READING の読み、ひらがなはカタカナに。
+    表にない漢字はそのまま（ビルドのログに出す）。"""
+    g = genre_bytes.decode('cp932')
+    r = GENRE_READING.get(g)
+    if r is None:
+        r = ''.join(chr(ord(c) + 0x60) if 'ぁ' <= c <= 'ゖ' else c for c in g)
+    return full(r).encode('cp932')
+
+
 def full(text):
     """Half-width forms -> full-width, as the list strings of pop'n 11-14."""
     return unicodedata.normalize('NFKC', text).translate(
@@ -90,10 +138,37 @@ def render(text, glyphs=None):
     return Image.fromarray(out, 'L').convert('RGBA')
 
 
+# 曲名の字形がないときに使うフォント（順に試す）。HG 創英角ゴシックには「Ə」等がない
+TITLE_FALLBACK_FONTS = [NOTO, 'C:/Windows/Fonts/arialbd.ttf', 'C:/Windows/Fonts/seguisb.ttf']
+
+
+def _has_glyphs(font, text):
+    """text の全文字に字形があるか（字形のない文字は .notdef の絵になるので、私用領域の文字の絵と比べる）。"""
+    nd = font.getmask(chr(0xe000))
+    nd_key = (nd.size, bytes(nd))
+    for c in set(text):
+        if c.isspace():
+            continue
+        m = font.getmask(c)
+        if (m.size, bytes(m)) == nd_key or m.getbbox() is None:
+            return False
+    return True
+
+
 def render_title(text, w=180, h=18, size=15):
-    """A play-screen title for a game without title images: white text on black, squeezed to w."""
+    """A play-screen title for a game without title images: white text on black, squeezed to w.
+    字形のない文字を含むときは TITLE_FALLBACK_FONTS の中で全部の字形を持つフォントで描く（PMP2 の「uƏn」等）。"""
     font = ImageFont.truetype(FONT, size)
     t = unicodedata.normalize('NFKC', text)
+    if not _has_glyphs(font, t):
+        for fp in TITLE_FALLBACK_FONTS:
+            try:
+                f2 = ImageFont.truetype(fp, size)
+            except OSError:
+                continue
+            if _has_glyphs(f2, t):
+                font = f2
+                break
     l, t0, r, b = font.getbbox(t)
     im = Image.new('L', (max(1, r - l + 2), h))
     ImageDraw.Draw(im).text((1 - l, (h - (b - t0)) // 2 - t0), t, fill=255, font=font)

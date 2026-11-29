@@ -17,7 +17,7 @@ from pak import files, pack
 from ps1lz import unpack
 from previewmix import mix_preview
 from popn8 import P8
-from popn5 import HEADER14, container, bank14_from, bgm14_ps1
+from popn5 import HEADER14, container, bank14_from, bgm14_ps1, key_volume
 import xa, tim
 import genrefont as GF
 import songs4 as S4
@@ -139,7 +139,9 @@ class P4(P8):
         chart = container(secs)
         last_c = max(w[8] for w in recs)
         km, bk = last_c + 1, last_c + 2
-        self.sd_files = [bank14_from(disc, disc.files[km], disc.files[bk]), chart, bgm14_ps1(disc, index)]
+        se_vol, bgm_vol = struct.unpack_from('<2H', disc.exe, SOUND_TAB + 8 * index + 4)   # サウンド表 +4 / +6
+        self.sd_files = [key_volume(bank14_from(disc, disc.files[km], disc.files[bk]), se_vol, bgm_vol),
+                         chart, bgm14_ps1(disc, index)]
         self.preview = mix_preview(*self.sd_files)
         nlv = main[2]
         hlv = recs[1][2] if hy else 0

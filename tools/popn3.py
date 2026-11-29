@@ -12,7 +12,7 @@ from pak import files, pack
 from ps1lz import unpack
 from previewmix import mix_preview
 from popn8 import P8
-from popn5 import container, bank14_from, bgm14_ps1
+from popn5 import container, bank14_from, bgm14_ps1, key_volume
 from popn4 import convert_chart4
 import xa, tim
 import genrefont as GF
@@ -103,7 +103,9 @@ class P3(P8):
         secs = [n14, h14, b514, None, n14, n14]
         chart = container(secs)
         km, bk = main[10], main[11]
-        self.sd_files = [bank14_from(disc, disc.files[km], disc.files[bk], n_entries=128, sample_base=0x80),
+        # 曲表（ゲームのレコードは 8 バイト前から）+0x20 / +0x22 = キー音 / BGM の音量（REPORT 4.39）
+        self.sd_files = [key_volume(bank14_from(disc, disc.files[km], disc.files[bk], n_entries=128, sample_base=0x80),
+                                    main[12], main[13]),
                          chart, bgm14_ps1(disc, song_id)]
         self.preview = mix_preview(*self.sd_files)
         nlv = _est_level(n14)

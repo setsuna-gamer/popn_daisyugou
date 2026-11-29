@@ -2,7 +2,7 @@
 
 Key-sound map (POPDATA file before the bank): 256 x 16 bytes (u32 0x?10 = used, u32 script offset from
 0x1000, -1, -1), then the scripts: 4-byte commands, the last byte the command:
-  d2  sample = byte 2 - 0x20 (bank entry)       d7  volume (byte 2)
+  d2  sample = byte 2 - 0x20 (bank entry)       d5  track volume (byte 2, 0..255); d7 = ADSR
   d8 / d9  ADSR                                  dd  pan (byte 1, signed, 0 = centre)
   d0 / d5 / f7 / e0 / de / f2  not used here     00-7f  note: the command is the note number, bytes
   00 00 fe ff  end                                      (velocity, ?, length)
@@ -66,8 +66,8 @@ def scripts(keymap, n_entries=256, sample_base=0x20):
             op = w[3]
             if op == 0xd2:
                 sc['sample'] = w[2] - sample_base
-            elif op == 0xd7:
-                sc['volume'] = w[2]
+            elif op == 0xd5:                           # トラック音量 0..255（d7 は ADSR で音量ではない）
+                sc['volume'] = w[2] * 127 // 255
             elif op == 0xdd:
                 sc['pan'] = struct.unpack('b', w[1:2])[0]
             elif op < 0x80:
@@ -104,8 +104,8 @@ def parse_tracks(keymap, n_entries=256, sample_base=0x20):
                     bpm = w[2] or 250
                 elif op == 0xd2:
                     sample = w[2] - sample_base
-                elif op == 0xd7:
-                    volume = w[2]
+                elif op == 0xd5:                       # トラック音量 0..255 -> 0..127（d7 は ADSR。REPORT 4.39）
+                    volume = w[2] * 127 // 255
                 elif op == 0xdd:
                     pan = struct.unpack('b', w[1:2])[0]
                 elif op == 0xe0:
@@ -123,8 +123,10 @@ def parse_tracks(keymap, n_entries=256, sample_base=0x20):
 
 
 def pitch_ratio(pitch, note, off, fine, detune=0):
-    """Playback speed against 44.1 kHz matching SLPM_869.37 driver 0x8002ed7c."""
-    pf = ((note + off) << 8) + fine + detune
+    """Playback speed against 44.1 kHz matching SLPM_869.37 driver 0x8002ed7c.
+    detune: e0 命令の値。ドライバは 4 倍して 1/256 半音単位で足す（0x8003066c `sll v0, v0, 2`、
+    pop'n 1〜6・アニメロ・ディズニー共通）。以前は 4 倍せず、キー音が BGM より数十セントずれていた（REPORT 4.39）"""
+    pf = ((note + off) << 8) + fine + detune * 4
     i = (pf >> 8) & 0x7f
     frac = pf & 0xff
     p = pitch[i] + (pitch[min(i + 1, 127)] - pitch[i]) * frac / 256.0
