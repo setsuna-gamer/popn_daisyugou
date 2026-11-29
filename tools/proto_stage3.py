@@ -76,6 +76,7 @@ import hslabel as HL
 import charver as CV
 import songsprites as SS
 import genrefont as GF
+import hostfs as HFS
 from mips import Asm, j_word
 
 EXT_VA = BSS_END
@@ -1206,12 +1207,16 @@ def main():
                     help='use official in-game banners/genre logos from the source ISOs (skip assets/banners* and RemyWiki)')
     ap.add_argument('--remy-banners', action='store_true',
                     help='fetch banners from RemyWiki (cached in build/cache/remy_banners/), ignoring local assets/banners*')
+    ap.add_argument('--hostfs', action='store_true',
+                    help='write a PCSX2 HostFS folder (patched ELF + loose data files) to the output path instead of an ISO')
     a = ap.parse_args()
     if a.out_legacy is not None:
         a.iso13 = a.out_or_iso13
         a.out = a.out_legacy
     else:
         a.out = a.out_or_iso13
+    if a.hostfs and (os.path.isfile(a.out) or a.out.lower().endswith('.iso')):
+        ap.error('--hostfs needs a folder as the output path')
     import remybanners as RB
     RB.set_mode('official' if a.official_banners else ('remy' if a.remy_banners else 'auto'))
     global RAM32
@@ -1870,6 +1875,10 @@ def main():
     MOD.patch(elf, ext, fo, mod_cfg, mod_adj, bpm_tab_va, len(song_bpms), csel=(grid_ver_va, cver_list, chain_va, n_chars, buf),
               hs_labels=HL.build(raw, read_entry, SpriteDef, new_entries), slotmap=smap)
 
+    # ---- HostFS: virtual disc code and its extent table in ext (before the heap start is fixed)
+    if a.hostfs:                                       # SD files + IMAGE, SDP and the small files of the disc
+        hfs = HFS.HostFS(elf, ext, fo, len(tab) + HFS.FILE_TAB_N + 2)
+
     # ---- ext segment, heap after it; a smaller main-thread stack keeps the heap as large as before
     assert ins_get(elf, STACK_SIZE_LUI) == 0x3c060000 | STACK_SIZE_OLD
     assert ins_get(elf, STACK_ADDR_LUI) == 0x3c050000 and ins_get(elf, STACK_ADDR_ADDIU) == 0x24a5ffff
@@ -1912,6 +1921,13 @@ def main():
     set_file_lba(elf, img['lba'], img_lba, secs(image_blob))
     set_file_lba(elf, sdp['lba'], sdp_lba, secs(sdp_blob))
     print('ext: %#x bytes, songs %d (randoms %d..%d)' % (ext_size, n_songs, n_songs, n_songs + RANDOMS - 1))
+
+    if a.hostfs:                                       # same LBAs as the ISO, mapped to loose files
+        labels = HFS.song_labels(elf14, fo, SONG_VA, SONG_REC, DUMMY, songs, banks,
+                                 [(p[0], p[2:5]) for p in native_patches])
+        hfs.write(a.out, i14, elf, fo, seg_off, tab, sd_slot, sd_new, sd['lba'],
+                  img_lba, image_blob, sdp_lba, sdp_blob, labels)
+        return
 
     if not os.path.exists(a.out):
         print('copying image ...')
