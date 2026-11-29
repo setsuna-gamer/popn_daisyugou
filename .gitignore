@@ -31,3 +31,6 @@ categoryimage/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local-only keys and settings
+*.local.json

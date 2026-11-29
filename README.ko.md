@@ -1,0 +1,277 @@
+# pop'n music 14 전곡 통합 ISO 빌더
+
+[English](README.md) | [日本語](README.ja.md) | **한국어**
+
+PS2판 pop'n music 14 FEVER!(SLPM-66742)를 바탕으로 다른 가정용 pop'n music의 곡, 캐릭터, 배경을 추가하여 PCSX2용 통합 ISO 하나를 만드는 Python 도구입니다.
+
+> [!IMPORTANT]
+> **본인 책임하에 사용하세요. 문제가 발생해도 문의하지 마세요.** 비공식 팬 프로젝트이며 코나미 및 소니 인터랙티브 엔터테인먼트와 아무런 관련이 없습니다. 게임의 ISO, 실행 파일, 음원, 이미지는 들어 있지 않으며, 본인이 소유한 게임에서 추출한 이미지가 필요합니다. 사용하기 전에 [면책 조항](#면책-조항)을 읽어 주세요.
+
+## 특징
+
+- 지원 작품을 모두 사용하면 **957곡**(2026-11-29 전체 빌드 기준)
+- **작품 조합은 자유**: 중복 곡을 찾아 음질이 더 좋은 작품의 버전을 남깁니다
+- **작품별 카테고리**(1-3~20)와 TV ANIME, CS, BEMANI 등을 추가
+- **캐릭터와 배경**도 pop'n 14 형식으로 변환하며, PS1·PSP 캐릭터도 원래 게임의 애니메이션으로 움직입니다
+- **캐릭터 선택**을 의상이 처음 등장한 버전별로 정리. 초록 버튼으로 버전을 고르고, 노란 버튼으로 같은 캐릭터의 다른 의상으로 바꿀 수 있습니다
+- **0.1 단위 하이스피드**(x1.1~x10.0). 플레이 화면에도 실제 값이 표시됩니다
+- portable / portable 2의 곡은 데이터가 있는 경우 **아케이드 채보**로 복원
+- 기본적으로 **모두 해금**(EX 채보, ee'MALL, 숨겨진 곡)
+- 미리듣기 음원이 없는 작품에는 **키음이 포함된 미리듣기**를 생성
+- **게임 내 mod 메뉴**: 자동 하이스피드, SUDDEN+, LIFT, ROOF, FAST/SLOW, 빠른 재시작, 곡마다 자동 저장 등
+- **ISO 외에 HostFS용 폴더도 출력 가능**: 디스크 이미지를 만들지 않고 PCSX2에서 폴더로 부팅합니다
+- **별도의 세이브 폴더**: 원래 pop'n 14의 세이브 데이터는 건드리지 않습니다
+
+## 지원 작품
+
+필수 작품은 pop'n music 14뿐이며, 나머지는 모두 선택 사항입니다.
+
+| 작품 | 기종 | 옵션 |
+|---|---|---|
+| pop'n music 14 FEVER! | PS2 | 첫 번째 인자(**필수**) |
+| pop'n music 13 / 12 / 11 / 10 / 9 / 8 / 7 | PS2 | `--iso13` ~ `--iso7` |
+| pop'n music BEST HITS! | PS2 | `--isobh` |
+| pop'n music portable 2 | PSP | `--isopmp2` |
+| pop'n music portable 2 DLC | PSP | `--dlcpmp2`(`POPDLxxx` 폴더들이 들어 있는 디렉터리) |
+| pop'n music portable | PSP | `--isopmp` |
+| pop'n music 6 / 5 / 4 / 3 / 2 / 1 | PS1 | `--iso6` ~ `--iso1` |
+| pop'n music 애니메이션 멜로디 | PS1 | `--isoanim` |
+| pop'n music 디즈니 튠즈 | PS1 | `--isodisney` |
+
+- 2048바이트 섹터 ISO와 2352바이트 섹터 BIN을 사용할 수 있습니다. CHD, CSO 등은 지원하지 않습니다.
+- 8, 7, BEST HITS!, PS1 작품, PSP 작품을 사용할 때는 **`--iso9`도 지정하세요**. 9의 캐릭터와 배경을 대신 사용하는 경우가 있습니다.
+
+## 필요한 것
+
+- **Windows**(DLC 복호화에 Windows 암호화 API를 사용하며, 글꼴 경로도 Windows 기준입니다)
+- **Python 3**(개발 환경은 3.14)과 NumPy, Pillow, SciPy, PyAV
+- **글꼴**: `C:\Windows\Fonts`에 있는 일본어 및 영문 글꼴. [대체 글꼴](#글꼴)도 사용할 수 있습니다.
+- 128MB RAM 모드로 설정한 **PCSX2**
+- **디스크 여유 공간**: 전체 빌드 ISO 약 13.5GB(HostFS용 폴더는 약 11GB)와 캐시 공간
+- **인터넷 연결**: 로컬에 없는 배너와 카테고리 로고를 가져올 때 사용합니다
+
+```powershell
+python -m pip install numpy pillow scipy av
+```
+
+### 글꼴
+
+아래 글꼴이 없으면 표에 있는 상수를 다른 글꼴의 경로로 바꾸세요. 장르명용 이외의 글꼴이 없으면 빌드가 중단됩니다.
+
+| 용도 | 기본 글꼴 | 변경할 상수 | 대체 글꼴 예 |
+|---|---|---|---|
+| 곡명, 아티스트명 | `HGSoeiKakugothicUB_X0213(04).ttc` | [tools/genrefont.py](tools/genrefont.py)의 `FONT` | `YuGothB.ttc`, `meiryob.ttc`, `BIZ-UDGothicB.ttc` |
+| 장르명 | `NotoSansJP-VF.ttf` | 같은 파일의 `NOTO` | `YuGothB.ttc`, `BIZ-UDGothicB.ttc`. 파일이 없으면 `FONT`를 사용합니다. |
+| mod 메뉴 | `BIZ-UDGothicB.ttc` | [tools/modmenu.py](tools/modmenu.py)의 `FONT` | `YuGothB.ttc`, `meiryob.ttc`, `msgothic.ttc` |
+| FAST/SLOW | `ariblk.ttf` | 같은 파일의 `FS_FONT` | `arialbd.ttf` |
+| 캐릭터 선택의 'CS' 로고 | `georgiab.ttf` | [tools/categories.py](tools/categories.py)의 `cs_emblem()` 안의 경로 | `timesbd.ttf` |
+
+예를 들어 곡명에 Yu Gothic을 사용하려면 [tools/genrefont.py](tools/genrefont.py)를 다음과 같이 바꿉니다.
+
+```python
+FONT = r'C:\Windows\Fonts\YuGothB.ttc'
+```
+
+- 예로 든 글꼴은 일본어판 Windows에 포함되어 있습니다. 다른 언어판에서는 Windows의 선택적 기능에서 **일본어 추가 글꼴**을 설치하거나, [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP), [BIZ UDGothic](https://fonts.google.com/specimen/BIZ+UDGothic) 같은 무료 글꼴을 설치하세요.
+- `.ttf`, `.otf`, `.ttc` 파일을 어느 위치에서든 지정할 수 있습니다. FAST/SLOW용과 CS 로고용을 제외하고는 일본어 문자가 포함된 글꼴이어야 합니다. 없는 문자는 네모로 표시됩니다.
+- 글자 크기와 위치는 글꼴에 따라 조금 달라집니다. 글꼴을 바꾼 뒤에는 ISO를 다시 빌드하세요.
+- `modmenu.py`의 `HS_FONT`는 현재 사용되지 않습니다. 네임플레이트와 카테고리 배지의 글꼴은 사용 가능한 것이 자동으로 선택됩니다.
+
+## 빌드
+
+저장소 루트에서 실행합니다. 먼저 출력 폴더를 만듭니다.
+
+```powershell
+New-Item -ItemType Directory -Force build
+```
+
+일부 작품만으로 빌드하는 예:
+
+```powershell
+python -u tools/proto_stage3.py "D:/ISO/popn14.iso" build/popn14_mod.iso --iso13 "D:/ISO/popn13.iso" --iso12 "D:/ISO/popn12.iso" --iso9 "D:/ISO/popn9.iso"
+```
+
+모든 작품으로 빌드하는 예:
+
+```powershell
+python -u tools/proto_stage3.py "D:/ISO/popn14.iso" build/popn14_mod.iso `
+  --iso13 "D:/ISO/popn13.iso" --iso12 "D:/ISO/popn12.iso" --iso11 "D:/ISO/popn11.iso" `
+  --iso10 "D:/ISO/popn10.iso" --iso9 "D:/ISO/popn9.iso" --iso8 "D:/ISO/popn8.iso" `
+  --iso7 "D:/ISO/popn7.iso" --isobh "D:/ISO/popn_besthits.bin" `
+  --isopmp2 "D:/ISO/popn_portable2.iso" --dlcpmp2 "D:/PSP/GAME/ULJM05959" `
+  --isopmp "D:/ISO/popn_portable.iso" `
+  --iso6 "D:/ISO/popn6.bin" --iso5 "D:/ISO/popn5.bin" --iso4 "D:/ISO/popn4.bin" `
+  --iso3 "D:/ISO/popn3.bin" --iso2 "D:/ISO/popn2.bin" --iso1 "D:/ISO/popn1.bin" `
+  --isoanim "D:/ISO/popn_anim.bin" --isodisney "D:/ISO/popn_disney.bin"
+```
+
+변환 결과는 `build/cache/`에 저장되므로 첫 빌드는 이후 빌드보다 오래 걸립니다. 열려 있는 ISO는 덮어쓸 수 없으니 다시 빌드하기 전에 PCSX2를 닫으세요. 출력 파일이 이미 있으면 그 파일을 직접 갱신합니다.
+
+### HostFS용 폴더 출력
+
+출력 경로를 폴더로 하고 `--hostfs`를 붙이면, ISO 대신 PCSX2의 HostFS로 부팅하는 폴더를 만듭니다. 나머지 인자는 같습니다.
+
+```powershell
+python -u tools/proto_stage3.py "D:/ISO/popn14.iso" build/popn14_hostfs --hostfs --iso13 "D:/ISO/popn13.iso"
+```
+
+같은 폴더에 다시 빌드하면 바뀐 파일만 다시 쓰고, 필요 없어진 파일은 지웁니다. 부팅 방법은 [HostFS로 부팅하기](#hostfs로-부팅하기)를 참고하세요.
+
+### DLC 복호화 키
+
+복호화 키는 DLC(`--dlcpmp2`)에만 필요합니다. **키는 이 저장소에 포함되어 있지 않으며**, 입수 방법도 안내하지 않습니다. 키가 없으면 `--dlcpmp2`를 생략하세요. portable 2 본편을 포함한 나머지 작품은 그대로 빌드할 수 있습니다.
+
+1. 직접 준비한 키를 `build/pgd_keys.local.json`에 저장합니다. `<HEX>`에는 16바이트 키를 32자리 16진수로 적습니다.
+
+```json
+{
+  "kirk_38": "<HEX>",
+  "kirk_39": "<HEX>",
+  "kirk_63": "<HEX>",
+  "loc_1CD4": "<HEX>",
+  "loc_1CE4": "<HEX>",
+  "loc_1CF4": "<HEX>",
+  "dnas_1A90": "<HEX>",
+  "dnas_1AA0": "<HEX>"
+}
+```
+
+2. `--dlcpmp2`를 붙여 평소처럼 빌드합니다. 키 파일을 다른 곳에 두려면 먼저 경로를 설정합니다.
+
+```powershell
+$env:POPN_PGD_KEYS = "D:/keys/pgd_keys.local.json"
+```
+
+키가 없거나 형식이 잘못되었거나 데이터와 맞지 않으면 오류를 표시하고 빌드를 중단합니다. `build/`와 `*.local.json`은 Git에서 제외됩니다. 키를 공개하거나 공유하지 마세요.
+
+### 기타 옵션
+
+| 옵션 | 내용 |
+|---|---|
+| `--hostfs` | ISO 대신 HostFS용 폴더를 출력 |
+| `--locked` | pop'n 14 원래의 해금 조건을 유지 |
+| `--ram32` | PS2 실기와 같은 32MB 메모리에 맞춤(전체 빌드에는 적합하지 않음) |
+| `--official-banners` | 원본 게임에 들어 있는 배너만 사용 |
+| `--remy-banners` | 로컬 배너를 무시하고 RemyWiki에서 가져옴 |
+
+기본적으로 `assets/banners*`, 웹(주로 RemyWiki), 게임 데이터 순으로 배너를 찾습니다. 테스트용을 포함한 전체 옵션은 `python tools/proto_stage3.py -h`로 확인할 수 있습니다.
+
+## PCSX2에서 플레이하기
+
+1. PCSX2에서 128MB RAM(개발기) 설정을 켭니다. `PCSX2.ini`에서는 다음과 같습니다.
+   ```ini
+   [EmuCore/CPU]
+   ExtraMemory = true
+   ```
+2. 생성한 ISO를 처음부터 부팅합니다. 다른 빌드에서 만든 상태 저장(세이브 스테이트)은 불러오지 마세요.
+
+세이브 데이터는 메모리 카드의 `BISLPM-66742popnmx` 폴더에 저장됩니다. 크기가 곡 수에 따라 달라지므로, 수록곡이 다른 빌드 사이에서는 세이브가 이어진다고 기대하지 마세요.
+
+### HostFS로 부팅하기
+
+1. 위의 128MB RAM 설정에 더해 PCSX2의 'Enable Host Filesystem'을 켭니다. `PCSX2.ini`에서는 다음과 같습니다.
+   ```ini
+   [EmuCore]
+   HostFs = true
+   ```
+2. 디스크를 넣지 않고 출력 폴더의 `popn14.elf`를 부팅합니다.
+   ```powershell
+   & "C:\Program Files\PCSX2\pcsx2-qt.exe" -elf "D:\popn14_hostfs\popn14.elf"
+   ```
+
+PCSX2는 ISO판과 다른 게임으로 취급하므로, ISO판에 적용한 게임별 설정은 이어지지 않습니다. 메모리 카드의 저장 위치는 ISO판과 같습니다. 이 방식은 아직 PCSX2에서 동작을 확인하지 않았습니다.
+
+### mod 메뉴
+
+선곡 화면에서 팝픈 버튼 **2+4+6**을 동시에 누릅니다. 메뉴는 일본어로 표시됩니다.
+
+| 버튼 | 동작 |
+|---|---|
+| 초록 | 항목 이동 |
+| 파랑 / 노랑 | 값을 작게 / 크게 변경 |
+| 빨강 또는 2+4+6 | 닫기 |
+
+| 항목(메뉴 순서) | 범위 |
+|---|---|
+| 하이스피드 방식 | 옵션 화면의 값 / 자동(메인 BPM, MAX BPM, MIN BPM) |
+| 자동 하이스피드 목표값(BPM×배율) | 100~2000 |
+| SUDDEN+(플레이 중 SELECT로 전환) | OFF, -270~+90 |
+| LIFT | -200~0 |
+| ROOF | 0~400 |
+| FAST/SLOW 표시 | OFF / GREAT 이하 / COOL 포함 |
+| 빠른 재시작 | ON / OFF |
+| 곡마다 자동 저장 | ON / OFF |
+| 키 빔 길이, 레인 배경 밝기 | 0~100% |
+| 타이밍 조정 | ±240ms(4ms 단위) |
+| 점수 계산식 | 14 기본 / 현행(GREAT 0.7, GOOD 0.4) |
+| COOL 판정 폭 | ±4~±48ms(4ms 단위) |
+
+- **하이스피드**: 옵션 화면에서 좌우 파란 버튼을 누르면 0.1 단위로 바뀝니다(OFF, x1.1~x10.0). 길게 눌러도 됩니다. 1.0은 OFF와 같으므로 선택할 수 없습니다.
+- **LIFT**: 판정 라인과 함께 노트, 판정 문자, 콤보 수, FAST/SLOW, 봄, 키 빔이 움직입니다.
+- **FAST/SLOW**: 표시를 켜면 결과 화면 오른쪽 아래에 그 곡의 횟수도 나옵니다.
+- **곡마다 자동 저장**: 게임 자체의 자동 저장도 켜져 있을 때, 결과 화면 뒤에서 저장합니다.
+- **빠른 재시작**: 플레이 중 1/3/5/7/9 중 하나와 2/4/6/8 중 하나를 누른 채 START를 누릅니다.
+
+### 캐릭터 선택
+
+| 버튼 | 동작 |
+|---|---|
+| 초록 | 표시할 버전 변경(ALL, 20~1, CS) |
+| 왼쪽 / 오른쪽 노랑 | 같은 캐릭터의 이전 / 다음 버전 의상이나 색으로 변경 |
+
+- 버전은 그 의상이 처음 등장한 작품입니다. 가정용 신곡(CS 곡)에서 처음 나온 의상은 'CS'에 들어갑니다.
+- 기본 미미와 냐미가 맨 앞에 오고, 그다음은 각 작품의 캐릭터 선택 순서입니다(순서 정보가 없는 작품 제외).
+- 판권곡 의상은 이름이 같아도 별도의 캐릭터로 취급합니다.
+
+## 알려진 제한 사항
+
+- PCSX2에서만 동작을 확인했습니다. 실기는 지원하지 않습니다.
+- 최근 변경 사항 중 일부는 아직 게임 내에서 확인하지 않았습니다. [AGENTS.md](AGENTS.md)를 참고하세요.
+- 일부 키음을 찾지 못한 곡이 몇 곡 있습니다.
+- pop'n 14에는 롱 노트가 없으므로, 디즈니 튠즈의 롱 노트는 시작 지점의 일반 노트로 바뀝니다.
+
+## 파일 구성
+
+| 경로 | 내용 |
+|---|---|
+| [tools/proto_stage3.py](tools/proto_stage3.py) | 메인 빌드 스크립트 |
+| `tools/popn*.py`, `tools/songs*.py` | 작품별 로더와 곡 목록 |
+| [tools/modmenu.py](tools/modmenu.py) | mod 메뉴와 플레이 기능 패치 |
+| [tools/hslabel.py](tools/hslabel.py) | 하이스피드 값 이미지 |
+| [tools/charver.py](tools/charver.py) | 의상의 첫 등장과 캐릭터 선택 순서 |
+| `tools/charbuild.py`, `tools/ps1*.py`, `tools/psplayer.py` | PS1·PSP 캐릭터와 배경 변환 |
+| [tools/hostfs.py](tools/hostfs.py) | HostFS용 폴더 출력 |
+| `tools/analysis/` | 분석 보조 도구(`disasm.py`에는 `capstone`도 필요) |
+| `assets/` | portable / portable 2용 아케이드 채보 데이터 |
+| [AGENTS.md](AGENTS.md) | 개발 안내와 현재 상황(일본어) |
+| [REPORT.md](REPORT.md) | 기술 세부 사항과 분석 기록(일본어) |
+| [popn14-summary.md](popn14-summary.md) | 이전 pop'n 14 패치 정리(일본어) |
+
+## 감사의 말
+
+- [empress-megamix](https://github.com/marysiamzawka/empress-megamix): 전체 방식과 HostFS 방식의 참고 자료
+- [RemyWiki](https://remywiki.com/): 곡 정보와 배너
+- 일본어판 위키백과의 pop'n music 등장 캐릭터 문서: 캐릭터 첫 등장 참고
+- pop-toriaezu.com: 아케이드 채보 데이터
+- libkirk / kirk-engine: PGD 복호화 처리 참고
+
+## 면책 조항
+
+이 프로젝트를 사용하면 다음 사항에 동의한 것으로 간주합니다.
+
+- **본인 책임, 무보증**: 이 소프트웨어는 어떠한 보증도 없이 있는 그대로 제공됩니다. 법령이 허용하는 범위에서, 데이터 손실, 세이브 데이터 손상, 기기나 소프트웨어의 오류를 포함하여 사용으로 인해 발생한 손해에 대해 제작자는 책임지지 않습니다.
+- **지원 없음**: 문제가 발생해도 제작자에게 문의하지 마세요. 설치 방법 질문이나 요청도 받지 않습니다. 아래 기업이나 PCSX2, RemyWiki, pop-toriaezu.com, 위키백과 운영자에게도 이 프로젝트에 관해 문의하지 마세요.
+- **기업과 무관**: 이 프로젝트는 코나미 및 소니 인터랙티브 엔터테인먼트(각 관계사 포함)와 아무런 관련이 없으며, 허가, 후원, 승인을 받지 않았습니다.
+- **본인의 게임만 사용**: 정당하게 소유한 게임에서 직접 추출한 이미지만 사용하세요. 게임 이미지, BIOS, DLC, 다운로드 링크를 요구하거나 공유하지 마세요.
+- **재배포 및 판매 금지**: 생성한 ISO나 추출한 게임 데이터를 배포, 업로드, 판매하거나 상업적으로 이용하지 마세요. 개인적인 용도로만 사용하세요.
+- **법령과 약관 준수**: 게임의 추출, 개조, 복호화에 관한 규정은 나라마다 다릅니다. 적용되는 법령, 사용권 계약, 웹사이트 약관을 확인하고 지킬 책임은 사용자에게 있습니다.
+- **백업**: 사용하기 전에 원본 이미지, 메모리 카드 등 중요한 데이터를 백업하세요.
+- **방송 및 영상 공개**: 영상이나 음원을 공개하기 전에 권리자의 가이드라인을 직접 확인하세요.
+- **변경 및 공개 종료**: 예고 없이 사양을 변경하거나 공개를 종료할 수 있습니다.
+- **권리 귀속**: pop'n music, PlayStation, PSP를 비롯한 명칭, 상표, 음악, 이미지의 권리는 각 권리자에게 있습니다. 이러한 명칭은 식별 목적으로만 사용합니다.
+
+## 라이선스
+
+이 프로젝트의 소스 코드와 문서는 **GNU General Public License v3.0 이상**(GPL-3.0-or-later)으로 공개합니다. 이 조건에 따라 상업적 이용을 포함하여 사용, 수정, 재배포할 수 있습니다. 배포할 때는 같은 라이선스를 적용하고, 라이선스 본문과 저작권 표시를 유지하고, 변경 사실을 밝히고, 소스 코드를 제공하세요. 자세한 내용은 [LICENSE](LICENSE)를 참고하세요.
+
+게임 데이터, 생성한 ISO, 상표, `assets/`의 아케이드 채보 데이터 같은 제3자 자료는 이 라이선스의 대상이 아닙니다. 면책 조항은 이 프로젝트의 코드에 대해 GPL이 부여하는 권리를 제한하지 않습니다.

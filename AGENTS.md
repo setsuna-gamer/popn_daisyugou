@@ -12,6 +12,9 @@ PS2 版 pop'n music 14 FEVER!（SLPM-66742）の ISO を Python スクリプト�
 
 - **日本語で応答する**。作業途中の出力（進捗報告）もなるべく日本語にする。
 - **他エージェントと共同作業するため、`AGENTS.md` と `REPORT.md` を変更のたびに必ず最新へ更新する**。
+- **利用者向け README は 3 言語**: `README.md`（英語）・`README.ja.md`（日本語）・`README.ko.md`（韓国語）。対応作品・ビルドオプション・mod メニュー・操作・必要環境を変えたら、3 つを同じ内容に揃えて更新する。免責事項（自己責任・問い合わせ不可・コナミおよびソニー・インタラクティブエンタテインメントとは無関係）は必ず残す。
+- **復号鍵を Git に入れない**（ユーザー決定）。DLC 用の鍵はローカルの `build/pgd_keys.local.json`（または環境変数 `POPN_PGD_KEYS`）に置く（書式は README）。
+- **ライセンスは GPL-3.0-or-later**（`LICENSE`）。`assets/` の AC 譜面データは同梱するが、ライセンスの対象外。
 - ユーザーは PCSX2 で自分でもテストする。ISO を上書きする前に PCSX2 が ISO を開いていないか確認する（開いたままだと書き出しが PermissionError で失敗する）。
 - 指示を待たずに進めてよいと言われている作業が多い。ただし判断が分かれることは確認する。
 
@@ -97,7 +100,7 @@ python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso buil
 | charver.py | キャラの初出（衣装ごと）・同名キャラのまとまり・各作品のキャラセレクトの並び（REPORT 4.48） |
 | psplayer.py | PMP1 / PMP2 のキャラアニメ（層・キーフレーム）を pop'n 14 の本体シートへ移す（REPORT 4.47） |
 | popn_pmp2.py / songs_pmp2.py | pop'n music portable 2（PSP + DLC、AC16〜20・`EXTRA_CHARTS` 譜面統合・AES アニメ合成・192×240 ポートレート連結） |
-| pgd.py | PSP DLC（`POPDLxxx`）の PGD 復号 |
+| pgd.py | PSP DLC（`POPDLxxx`）の PGD 復号。鍵は同梱せず `build/pgd_keys.local.json`（または `POPN_PGD_KEYS`）から読む |
 | remybanners.py | ローカル優先＋RemyWiki／公式 HP からの高解像度バナー取得（pop'n 1〜4・PMP1・PMP2 対応） |
 | popn10.py / songs10.py | pop'n 10 の読み込み / 曲振り分け（`SAME_AS_NEWER`） |
 | popn9.py / songs9.py | pop'n 9（CS9 `vol==0` 補正含む） |
