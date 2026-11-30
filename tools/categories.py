@@ -155,16 +155,16 @@ def _fetch_logo_icon(key, size=(130, 118)):
     return canvas
 
 
-def cs_emblem():
-    """キャラセレクトの作品表示の「CS」（純正の数字と同じ、太い書体・縁取り）。"""
+def cs_emblem(text='CS', color=(0, 150, 230, 255)):
+    """キャラセレクトの作品表示の「CS」「TV」（純正の数字と同じ、太い書体・縁取り）。"""
     from PIL import ImageDraw, ImageFilter, ImageFont
     f = ImageFont.truetype('C:/Windows/Fonts/georgiab.ttf', 168)
     m = Image.new('L', (420, 240), 0)
     d = ImageDraw.Draw(m)
-    d.text((40, 10), 'CS', font=f, fill=255, stroke_width=6, stroke_fill=255)
+    d.text((40, 10), text, font=f, fill=255, stroke_width=6, stroke_fill=255)
     black, edge = m.filter(ImageFilter.MaxFilter(41)), m.filter(ImageFilter.MaxFilter(17))
     im = Image.new('RGBA', m.size, (0, 0, 0, 0))
-    for mask, col in ((black, (0, 0, 0, 255)), (edge, (255, 255, 255, 255)), (m, (0, 150, 230, 255))):
+    for mask, col in ((black, (0, 0, 0, 255)), (edge, (255, 255, 255, 255)), (m, color)):
         im.paste(col, (0, 0), mask)
     return im.crop(im.getbbox())
 

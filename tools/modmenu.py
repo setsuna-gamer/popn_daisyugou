@@ -2,7 +2,7 @@
 
 Hi-speed in 0.1 steps (option screen)
   On the play option screen the blue buttons change P1's hi-speed in 0.1 steps (left blue down, right blue up,
-  held = repeat): OFF, x1.1 .. x10.0, and 10.0 <-> OFF wrap.  The value is cfg[C_HS1] (0 = OFF: the game's own
+  held = repeat): x1.0 .. x10.0, and 10.0 <-> 1.0 wrap (no OFF: the game's OFF is x1.2).  The value is cfg[C_HS1] (P2's 0: the game's own
   value); the game's option word (0x1a533d0) gets the nearest lower native step so the rest of the game sees a
   sensible value, and its label's digits are drawn over with the real value.  The blue buttons' own actions
   (P1 / P2 hi-speed steps) are taken away on that screen.
@@ -33,9 +33,10 @@ import songsprites as SS
 CFG_SIZE = 0x20
 C_MAGIC, C_MODE, C_HS1, C_COOL, C_SCORE, C_BEAM, C_LANE, C_HS2, C_TARGET, C_GREAT, C_GOOD, C_SUDDEN, C_LIFT, C_ROOF, C_FS, C_RETRY, C_FREE_COOL = \
     0, 1, 2, 3, 4, 5, 6, 7, 8, 0xc, 0x10, 0x14, 0x16, 0x18, 0x1a, 0x1b, 0x1c
+C_LANG = 0x1e                           # MOD の表示の言語（0 = 日本語、1 = 英語。以前のセーブでは未使用の 0）
 C_AUTOSAVE = 0x1d                       # 1 曲ごとのオートセーブ（0 = OFF。以前のセーブでは未使用の 0）
 MAGIC = 0x53
-DEFAULTS = {C_MAGIC: MAGIC, C_MODE: 0, C_HS1: 0, C_COOL: 6, C_SCORE: 1, C_BEAM: 100, C_LANE: 100, C_HS2: 0, C_FS: 1, C_RETRY: 1}
+DEFAULTS = {C_MAGIC: MAGIC, C_MODE: 0, C_HS1: 10, C_COOL: 6, C_SCORE: 1, C_BEAM: 100, C_LANE: 100, C_HS2: 0, C_FS: 1, C_RETRY: 1}
 TARGET_DEFAULT = 600
 SUDDEN_OFF = -271                       # SUDDEN+ range: -271 (OFF), -270 .. +90 (pop'n units = val + 287)
 
@@ -47,17 +48,27 @@ S_OPEN, S_CUR, S_PREV, S_REP, S_SEL, S_OPT, S_LASTHS, S_LASTBPM, S_SP2, S_OPT_AU
 # 壊し、SUDDEN+ を SELECT で外しても次のフレームで ON に戻っていた
 STATE_SIZE = 0xb0
 S_HSNOW = 0x8b                          # u8: プレイ中の曲の 1P のハイスピード x 10
-HS_MIN = 11                             # 1.1 から（1.0 は OFF と同じ）
+HS_MIN = 10                             # 1.0 から。OFF はない（ゲームの OFF は 1.0 倍ではなく 1.2 倍、0x175818）
 HS_BIT = 4 << HL.STEP                   # ゲームのハイスピードの段（絵を書き換える ×2.5 に固定）
-HS_REC = 16
+HS_REC = 24
+S_YPREV, S_YCAND, S_YFINE, S_YFRAME = 0x8c, 0x8d, 0x8e, 0xa4   # 選曲の黄ボタン: 前の状態、単押しの候補、細かい単位で跳ぶ間 1（u8）、押した時刻（u32）
 S_COVER = 0xa0                          # u32: LIFT のカバーを描画リストに入れたフレーム
 S_SELPREV = 0x85                        # u8: 前のフレームで SELECT を押していたか
 S_FS_CNT = 0x86                         # u16 FAST 回数, u16 SLOW 回数（曲ごと。選曲画面とクイックリトライで 0）
+S_RR_HOLD, S_RR = 0xa8, 0xa9              # u8 リザルトのクイックリトライ: 同時押しを続けたフレーム数、決まったら 1
 S_AS_BUSY = 0x8a                        # u8 オートセーブ: 0 = なし、1 = 準備 / 後始末、2 = 保存中（カードの状態を進める）
 FSR_BOX = (300, 414, 496, 438)           # リザルト画面の右下（黄色の枠の内側）の黒い帯と、その中の文字の位置
 FSR_FAST_X, FSR_SLOW_X, FSR_Y = 308, 404, 418
 # リザルトの場面のハンドラ（0x14fbc0 .. 0x152d50、対戦などは 0x157630 以降）の番地の範囲
 RESULT_LO, RESULT_HI = 0x14f000, 0x15a000
+# リザルトのクイックリトライ（REPORT 4.60）: リザルトの場面（1 人用）のハンドラの範囲、場面の終わりの印、成績の画面の繰り返し
+RR_LO, RR_HI, RR_DONE, RR_FRAMES = 0x14fbc0, 0x152ec4, -0x7914, 15
+RR_LOOP, RR_STEP, RR_EXIT = 0x14bd3c, 0x152ed0, 0x14be00
+RESULT_RUN, OPT_ENTER, OPT_ENTER_ORIG = 0x14bcc0, 0x146a28, 0x13bac0
+PLAYINFO, PLAYINFO_SIZE, MEMCPY = 0x1a533c0, 0x678, 0x124620      # 曲・段・成績などの構造体
+# リザルトを呼ぶ所 -> (状態の変数, 値), 続きの番地。オプション画面の前に戻す。'free' は +8 に s0 / s1 を書き戻す
+RR_SITES = ((0x13ed88, ('a0', 1), 0x13edf8), (0x13ef80, ('s1', 1), 0x13f018), (0x13f5e0, ('s0', 1), 0x13f708),
+            (0x13fac8, None, 0x13fa70), (0x175ba8, ('free', 's0'), 0x175b60), (0x175dac, ('free', 's1'), 0x175d80))
 GP_HANDLER, GP_FADE, GP_FADE_TO = -0x7940, -0x79c4, -0x79c8
 
 GP_FRAME = -0x7948
@@ -79,7 +90,15 @@ FRAME_HOOK = 0x142fd0                   # lw a1, -0x7948(gp)
 PAD_HOOK, PAD_ORIG = 0x142dc0, 0x13e800 # main-loop pad post-update (runs before ALL tasks!)
 SEL_HANDLER_LUI, SEL_HANDLER_ADDIU, SEL_HANDLER = 0x1bd044, 0x1bd04c, 0x1bc8f0
 OPT_CALLS, OPT_INPUT = (0x149c94, 0x149bfc), 0x147b60
-OPT_HS_OBJ, OPT_OBJ_GET, OPT_OBJ_SHOW, OPT_OBJ_HIDE = 0x1aa241c, 0x1346d0, 0x1347e0, 0x134a40
+OPT_HS_OBJ, OPT_OBJ_GET, OPT_OBJ_SHOW = 0x1aa241c, 0x1346d0, 0x1347e0
+# 選曲画面の黄ボタン（REPORT 4.52）: ジャンプ 0x1bc0a0（5 / 6 = レベル順の前 / 次、7 / 8 = 名前順の前 / 次）の単位は、
+# レベル ÷ 5（0x1c9b80）と五十音の行（0x1c9ae0）。単押し（離したとき）で 1 レベル・1 文字ずつ跳ぶ。長押しは元のまま
+JUMP, JUMP_LEVEL_SITES, JUMP_NAME_SITES = 0x1bc0a0, (0x1bc168, 0x1bc200), (0x1bc17c, 0x1bc290)
+JUMP_LEVEL, JUMP_NAME, LEVEL_GET = 0x1c9b80, 0x1c9ae0, 0x1826c0
+SEL_INPUT_SITE, SEL_INPUT, SEL_KIND, BTN_LAMP = 0x1bca38, 0x1ba8f0, 0x1ca5b0, 0x12a530
+SEL_MOVE, PAD_TYPE = 0x1ad4970, 0x1a52f94   # u8 選曲一覧の動き（0 = 止まっている）、コントローラーの種類（2 = ポップン）
+KIND_LEVEL, KIND_NAME, YEL_TAP = 4, 5, 20   # YEL_TAP フレーム以上押すとゲームの長押しのジャンプになる
+OPT_HANDLER = 0x1495d0                  # 曲決定後の画面（HERE WE GO! / オプション）の場面のハンドラ
 SPEED_STORE = 0x175830                  # lui a1, 0x1aa (delay slot of the jal: sd v1, (s2))
 SPEED2 = 0x174990                       # lui a0, 0x3ff3 (type >= 10 objects' speed from the bits)
 SPEED2_DONE, SPEED2_BACK = 0x174a68, 0x174998
@@ -115,16 +134,22 @@ AS_JOIN_SITES, RESULT_END = (0x14bdd8, 0x14be00), 0x1345e0
 THREAD_YIELD, THREAD_CREATE, THREAD_START, THREAD_EXIT_DELETE = 0x1430b0, 0x10b4a0, 0x10c7e0, 0x10b4e0
 AS_STACK = 0x4000
 FREE_COOL_INIT, FREE_COOL_SAVE = 0x19f9f4, 0x1a06e4  # Free Mode COOL flag reset / submenu close
+GUIDE_HOOK, GUIDE_TAB = 0x129690, 0x25c2d0             # 画面の下のボタンの案内（←→ で選ぶ画面用）。表: 使うボタンのビット、ボタンごとの絵の番号
+GUIDE_UP, GUIDE_DOWN = 7, 8                            # 絵の番号: ↑・↓
+GUIDE_FLASH = 0x12a530                                 # a0 = ボタンのビット: 案内のボタンを光らせる
+SE_PLAY, SE_CURSOR = 0x12ea10, 0x10020002              # a0 = SE の番号。番号は青・黄で動かしたとき（0x184ed4）と同じ
+CSEL_TICK_HOOK = 0x184e80                              # キャラセレクト中、毎フレーム通る所（スクロール中も）
 CSEL_GRID_HOOK, CSEL_IN_HOOK = 0x18598c, 0x184e94    # char select grid filter / 1P input hook
 CSEL_BUILD_GRID, CSEL_BUILD_NODES, CSEL_RESET_CUR, CSEL_IN_ORIG = 0x185900, 0x185630, 0x185a40, 0x186280
+CSEL_SET_CHAR = 0x186630                               # a0 = プレイヤー、a1 = キャラ番号: 選び直して立ち絵を読む
 CSEL_COLOR = 0x185b60                                  # 色の切り替え (a0 = プレイヤー, a1 = +1 右黄 / -1 左黄)
 CSEL_FIND_SITES = (0x186108, 0x186124)                 # 開いたときに今のキャラの行を探す (a0 = キャラ番号, a1 = プレイヤー)
 CSEL_CUR_GP = -0x7588                                  # プレイヤーごとの今の行のノード (+0 行, +2 列)
 CVER_NAMES = {
-    0: 'ALL', 21: 'CS', 20: "pop'n 20", 19: "pop'n 19", 18: "pop'n 18", 17: "pop'n 17", 16: "pop'n 16", 15: "pop'n 15",
+    0: 'ALL', 22: 'TV / ANIME', 21: 'CS', 20: "pop'n 20", 19: "pop'n 19", 18: "pop'n 18", 17: "pop'n 17", 16: "pop'n 16", 15: "pop'n 15",
     14: "pop'n 14", 13: "pop'n 13", 12: "pop'n 12", 11: "pop'n 11",
     10: "pop'n 10", 9: "pop'n 9", 8: "pop'n 8", 7: "pop'n 7",
-    6: "pop'n 6", 5: "pop'n 5", 4: "pop'n 4", 3: "pop'n 3", 2: "pop'n 2",
+    6: "pop'n 6", 5: "pop'n 5", 4: "pop'n 4", 3: "pop'n 3", 2: "pop'n 2", 1: "pop'n 1",
 }
 ADJ_MUL = (0x174b20, 0x174b34, 0x17be44)
 ADJ_RANGE = {0x1e46b0: 0x2841ffc4, 0x1e46bc: 0x2402003c, 0x1e4784: 0x2841003d, 0x1e4790: 0x2402ffc4}
@@ -162,13 +187,27 @@ ITEMS = [
     ('タイミング調整', K_MS, 'adj', -60, 60, 1, 4, None),
     ('スコア計算式', K_ENUM, C_SCORE, 0, 1, 1, 1, ['14 標準', '現行（GREAT 0.7 / GOOD 0.4）']),
     ('COOL 判定幅', K_COOL, C_COOL, 1, 12, 1, 1, None),
+    ('言語 / Language', K_ENUM, C_LANG, 0, 1, 1, 1, ['日本語', 'English']),
 ]
+# 英語の表示: 項目の順に (名前, 選択肢)
+ITEMS_EN = [
+    ('Hi-speed', ['Option screen value', 'Auto (main BPM)', 'Auto (MAX BPM)', 'Auto (MIN BPM)']),
+    ('Auto target (BPM x speed)', None), ('SUDDEN+ (SELECT: on/off)', None), ('LIFT (-200 to 0)', None),
+    ('ROOF (0 to 400)', None), ('FAST/SLOW', ['OFF', 'ON (GREAT or below)', 'ON (incl. COOL)']),
+    ('Quick retry', ['OFF', 'ON (odd+even+START)']), ('Autosave after each song', ['OFF', 'ON (if autosave is on)']),
+    ('Key beam length', None), ('Lane brightness', None), ('Timing adjust', None),
+    ('Score formula', ['pop\'n 14', 'Current (0.7 / 0.4)']), ('COOL window', None),
+    ('言語 / Language', ['日本語', 'English']),
+]
+assert len(ITEMS_EN) == len(ITEMS) and all(len(e[1] or ()) == len(i[7] or ()) for e, i in zip(ITEMS_EN, ITEMS))
 ITEM_SIZE = 20
 TITLE = 'MOD メニュー'
 INFO = '前回の自動ハイスピード'
 FOOTER = ['緑：項目　青：増減　黄：大きく増減', '赤 または 2+4+6：閉じる']
+TITLE_EN, INFO_EN = 'MOD MENU', 'Last auto hi-speed'
+FOOTER_EN = ['Green: item  Blue: +/-  Yellow: +/- more', 'Red or 2+4+6: close']
 BOX = (40, 16, 472, 424)
-X_LABEL, X_VALUE, Y_TITLE, Y_ITEM, DY = 60, 290, 26, 50, 23
+X_LABEL, X_VALUE, Y_TITLE, Y_ITEM, DY = 60, 290, 26, 50, 22
 Y_INFO, Y_FOOT = Y_ITEM + DY * len(ITEMS) + 6, Y_ITEM + DY * len(ITEMS) + 30
 
 
@@ -207,35 +246,6 @@ def rects(text, size=16, font_path=FONT, dilate=0):
         open_[(x0, x1)] = r
     out += open_.values()
     return [tuple(r) for r in out], int(round(f.getlength(text)))
-
-
-def _mask_to_rects(mask):
-    """2D bool/0-255 array -> merged (x0, y0, x1, y1) exclusive rects."""
-    h, w = len(mask), len(mask[0])
-    runs = []
-    for y in range(h):
-        row = mask[y]
-        x = 0
-        while x < w:
-            if row[x]:
-                x0 = x
-                while x < w and row[x]:
-                    x += 1
-                runs.append((y, x0, x))
-            else:
-                x += 1
-    out, open_ = [], {}
-    for y, x0, x1 in runs:
-        r = open_.pop((x0, x1), None)
-        if r is not None and r[3] == y:
-            r[3] = y + 1
-        else:
-            if r is not None:
-                out.append(r)
-            r = [x0, y, x1, y + 1]
-        open_[(x0, x1)] = r
-    out += open_.values()
-    return [tuple(r) for r in out]
 
 
 def blob(text, size=16, font_path=FONT, dilate=0):
@@ -297,8 +307,9 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
     st = ext.va(ext.alloc(STATE_SIZE, 16))
     as_par = ext.alloc(0x30, 16)                            # オートセーブのスレッドの ThreadParam
     as_stk = ext.va(ext.alloc(AS_STACK, 16))
+    rr_bak = ext.va(ext.alloc(PLAYINFO_SIZE, 16))           # オプション画面に入ったときの PLAYINFO の控え
     dtab = ext.va(ext.put(b''.join(struct.pack('<d', i / 10) for i in range(101)), 16))
-    dtab2 = ext.va(ext.put(b''.join(struct.pack('<d', max(i / 10 - 0.5, 1.2)) for i in range(101)), 16))
+    dtab2 = ext.va(ext.put(b''.join(struct.pack('<d', min(i / 10, max(i / 10 - 0.5, 1.2))) for i in range(101)), 16))
     nrect = 0
 
     def put_blob(text, size=16, font_path=FONT):
@@ -306,6 +317,11 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         b, n = blob(text, size, font_path)
         nrect += n
         return ext.va(ext.put(b, 4))
+
+    def put_rects(rs):
+        nonlocal nrect
+        nrect += len(rs)
+        return ext.va(ext.put(struct.pack('<HH', len(rs), 0) + b''.join(struct.pack('<4H', *r) for r in rs), 4))
 
     def glyph_table(size, chars, font_path=FONT, dilate=0):
         nonlocal nrect
@@ -317,14 +333,17 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
 
     small = glyph_table(16, [chr(c) for c in range(0x20, 0x80)])
 
-    # ハイスピードの値の絵（hslabel.py）: 項目 = u16 シート、u16 ページ（0 から）、u32 位置の表、u32 絵、u32 ピクセル数
+    # ハイスピードの値の絵（hslabel.py）: 項目 = u16 シート、u16 ページ（0 から）、u32 位置の表、u32 絵、u32 ピクセル数、
+    # シートの印（u16 ページ数、u16 定義の +4、u32 定義の +0xc）
     recs = b''
-    for sh, pno, offs, ims, _ in hs_labels or ():
-        recs += struct.pack('<HHIII', sh, pno - 1, ext.va(ext.put(offs, 4)), ext.va(ext.put(b''.join(ims), 4)), len(ims[0]))
+    for sh, pno, offs, ims, _, sig in hs_labels or ():
+        recs += struct.pack('<HHIIIHHI', sh, pno - 1, ext.va(ext.put(offs, 4)), ext.va(ext.put(b''.join(ims), 4)), len(ims[0]),
+                            *sig)
     hs_n = len(hs_labels or ())
+    hs_opt = min(len(HL.OPT), hs_n)
     hs_tab = ext.va(ext.put(recs or bytes(HS_REC), 4))
-    title, info = put_blob(TITLE), put_blob(INFO)
-    footer = [put_blob(t) for t in FOOTER]
+    title, info = (put_blob(TITLE), put_blob(TITLE_EN)), (put_blob(INFO), put_blob(INFO_EN))      # (日本語, 英語)
+    footer = [(put_blob(t), put_blob(e)) for t, e in zip(FOOTER, FOOTER_EN)]
     fs_fast_b, fs_fast_n = blob('FAST', 15, FS_FONT)
     fs_fast_ob, fs_fast_on = blob('FAST', 15, FS_FONT, dilate=1)
     fs_slow_b, fs_slow_n = blob('SLOW', 15, FS_FONT)
@@ -336,23 +355,27 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
     fs_slow_out = ext.va(ext.put(fs_slow_ob, 4))
     fast_hw = struct.unpack_from('<H', fs_fast_b, 2)[0] // 2
     slow_hw = struct.unpack_from('<H', fs_slow_b, 2)[0] // 2
-    csel_gver, cver_list, csel_chain, csel_nchars, csel_buf = csel if csel else (0, [], 0, 0, 0)
+    csel_gver, cver_list, csel_chain, csel_nchars, csel_buf, csel_first = csel if csel else (0, [], 0, 0, 0, 0)
     cver_tab = ext.va(ext.put(bytes(cver_list), 4)) if cver_list else 0
     cver_blobs = 0
     if cver_list:
-        cblobs = [put_blob('◀ 緑ボタン：バージョン [ %s ] ▶' % CVER_NAMES.get(v, str(v)), 14) for v in cver_list]
-        cver_blobs = ext.va(ext.put(struct.pack('<%dI' % len(cblobs), *cblobs), 4))
-    items = bytearray()
-    max_rect = nrect
-    for label, kind, var, lo, hi, s1, s2, names in ITEMS:
-        lab = put_blob(label)
-        etab = 0
-        if names:
-            etab = ext.va(ext.put(struct.pack('<%dI' % len(names), *[put_blob(n) for n in names]), 4))
-        addr = adj if var == 'adj' else cfg + var
-        items += struct.pack('<IIBBhhBBI', lab, addr, kind, 0, lo, hi, s1, s2, etab)
-    assert len(items) == ITEM_SIZE * len(ITEMS)
-    itab = ext.va(ext.put(bytes(items), 4))
+        cver_blobs = []                                  # (日本語, 英語)
+        for fmt in ('◀ 緑ボタン：バージョン [ %s ] ▶', '◀ Green: version [ %s ] ▶'):
+            cblobs = [put_blob(fmt % CVER_NAMES.get(v, str(v)), 14) for v in cver_list]
+            cver_blobs.append(ext.va(ext.put(struct.pack('<%dI' % len(cblobs), *cblobs), 4)))
+    itabs = []                                           # 項目の表（日本語, 英語。文字のほかは同じ）
+    for texts in ([(i[0], i[7]) for i in ITEMS], ITEMS_EN):
+        items = bytearray()
+        for (label, names), (_, kind, var, lo, hi, s1, s2, _) in zip(texts, ITEMS):
+            lab = put_blob(label)
+            etab = 0
+            if names:
+                etab = ext.va(ext.put(struct.pack('<%dI' % len(names), *[put_blob(n) for n in names]), 4))
+            addr = adj if var == 'adj' else cfg + var
+            items += struct.pack('<IIBBhhBBI', lab, addr, kind, 0, lo, hi, s1, s2, etab)
+        assert len(items) == ITEM_SIZE * len(ITEMS)
+        itabs.append(ext.va(ext.put(bytes(items), 4)))
+    itab = itabs[0]
     # packet: every rect of the menu at most once plus the values (40 glyphs of <= 16 rects), 2 qwords each
     pkt_q = 16 + 2 * (nrect + 40 * 16) + 32
     pkt = ext.va(ext.alloc(16 * pkt_q, 64))
@@ -363,6 +386,27 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
     assert struct.unpack_from('<h', defaults, C_SUDDEN)[0] == SUDDEN_OFF
     dflt = ext.va(ext.put(bytes(defaults), 4))
 
+    # 名前順の見出しの表: SJIS 0x83xx（カタカナ）の下位バイト -> 見出し（小さい字・濁点は元の字にまとめる）
+    kana = bytearray(256)
+    kana_fix = {0x62: 0x63, 0x94: 0x45, 0x95: 0x4a, 0x96: 0x50, 0x8e: 0x8f}       # ッ ヴ ヵ ヶ ヮ（見出しの字の番号）
+    for lo in range(0x40, 0x97):
+        g = lo
+        if lo <= 0x49:                                  # ァア〜ォオ
+            g = lo | 1
+        elif lo <= 0x61:                                # カガ〜チヂ
+            g = lo & ~1
+        elif 0x63 <= lo <= 0x68:                        # ツヅテデトド
+            g = 0x63 + (lo - 0x63) // 2 * 2
+        elif 0x6e <= lo <= 0x7c:                        # ハバパ〜ホボポ
+            g = 0x6e + (lo - 0x6e) // 3 * 3
+        elif 0x83 <= lo <= 0x88:                        # ャヤ〜ョヨ
+            g = lo | 1 if lo & 1 else lo
+            g = 0x84 + (lo - 0x83) // 2 * 2
+        kana[lo] = kana_fix.get(lo, g)
+    kana_tab = ext.va(ext.put(bytes(kana), 4))
+    name_code = [_ins(elf, fo, JUMP_NAME + 4 * k) for k in range(14)]         # 曲のジャンル名の先頭 2 バイト -> a1
+    assert name_code[-1] == 0x00832821 and name_code[6] == 0x34028394, hex(name_code[-1])
+
     def build(base):
         a = Asm(base)
         L = a.label
@@ -372,6 +416,10 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
 
         def lst(reg):
             a.li(reg, st)
+
+        def by_lang(reg, pair):                         # reg = pair[言語]（s0 = cfg、t0 / t1 を壊す）
+            a.li(reg, pair[0]); a.li('t1', pair[1])
+            a.op('lbu', 't0', C_LANG, 's0'); a.op('movn', reg, 't1', 't0')
 
         def save(regs, size):
             a.op('addiu', 'sp', 'sp', -size)
@@ -395,8 +443,14 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             a.op('lw', 't3', k, 't2'); a.op('sw', 't3', k, 's0')
         a.li('t2', adj); a.op('sb', 'zero', 0, 't2')         # default timing adjust = 0 ms
         L('fr_init')
-        a.op('lbu', 't0', C_HS1, 's0'); a.op('slti', 't1', 't0', HS_MIN)      # 以前の 1.0（= OFF）を 0 に
-        a.op('movn', 't0', 'zero', 't1'); a.op('sb', 't0', C_HS1, 's0')
+        a.op('lbu', 't0', C_HS1, 's0'); a.op('slti', 't1', 't0', HS_MIN)      # 以前のセーブの OFF（0）を 1.0 に
+        a.op('addiu', 't2', 'zero', HS_MIN); a.op('movn', 't0', 't2', 't1'); a.op('sb', 't0', C_HS1, 's0')
+        # デフォルトキャラ: セーブデータの元の 1 バイト（+0xb5）に値が入っていたら（以前のセーブ・新規データ）、
+        # 2 バイトの置き場所（+0xba）へ移して 0xff の印にする（proto_stage3.DEFAULT_CHAR_SITES）
+        a.li('t2', adj); a.op('lbu', 't0', 1, 't2'); a.op('addiu', 't1', 'zero', 0xff)
+        a.op('beq', 't0', 't1', 'fr_dch'); a.nop()
+        a.op('sh', 't0', 6, 't2'); a.op('sb', 't1', 1, 't2')
+        L('fr_dch')
         a.op('lbu', 't0', C_SCORE, 's0')                   # score adds from the formula
         a.li('t1', 500000); a.li('t2', 100000)
         a.op('beq', 't0', 'zero', 'fr_sc'); a.nop()
@@ -425,22 +479,51 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         L('fr_opt')
         a.op('lw', 't1', S_SEL, 's1'); a.op('subu', 't1', 's2', 't1'); a.op('sltiu', 't1', 't1', 3)
         a.op('beq', 't1', 'zero', 'fr_nosel'); a.nop()
-        a.op('lbu', 't0', C_HS1, 's0'); a.op('lbu', 't1', C_MODE, 's0'); a.op('or', 't0', 't0', 't1')
-        a.op('beq', 't0', 'zero', 'fr_nosel'); a.nop()      # 選曲画面: 設定があればゲームの値も ON にしておく
+        # 選曲画面: ゲームの値を常に ON（×2.5 の段）にしておく
         a.li('t7', OPT_WORD); a.op('lw', 'v0', 0, 't7')
         a.op('addiu', 'v1', 'zero', -0x1ffd); a.op('and', 'v0', 'v0', 'v1'); a.op('ori', 'v0', 'v0', HS_BIT)
         a.op('sw', 'v0', 0, 't7')
+        a.op('beq', 'zero', 'zero', 'fr_label'); a.nop()
         L('fr_nosel')
-        a.op('lw', 't1', S_OPT, 's1'); a.op('subu', 't1', 's2', 't1'); a.op('sltiu', 't1', 't1', 2)
-        a.op('beq', 't1', 'zero', 'fr_play'); a.nop()
-        a.li('a0', hs_tab); a.op('lbu', 'a1', C_HS1, 's0')
-        a.op('jal', 'hslabel'); a.nop()
+        # 曲決定後の画面（オプションを開く前・開いている間・決定後のどれも 0x1495d0）
+        a.op('lw', 't1', GP_HANDLER, 'gp'); a.li('t0', OPT_HANDLER)
+        a.op('bne', 't0', 't1', 'fr_play'); a.nop()
+        a.op('lw', 't1', S_OPT, 's1'); a.op('sw', 's2', S_OPT, 's1')
+        a.op('subu', 't1', 's2', 't1'); a.op('sltiu', 't1', 't1', 3)
+        a.op('bne', 't1', 'zero', 'fr_label'); a.nop()
+        # 画面の最初: 自動ハイスピードなら、曲の BPM から値を決めて見せる（オプション画面で変えられる）
+        a.op('sb', 'zero', S_OPT_AUTO, 's1')
+        if bpm_tab is not None and bpm_count > 0:
+            a.op('lbu', 't1', C_MODE, 's0')
+            a.op('beq', 't1', 'zero', 'fr_label'); a.nop()
+            a.li('t2', CUR_SONG_ID); a.op('lw', 't2', 0, 't2')
+            a.op('sltiu', 't3', 't2', bpm_count)
+            a.op('beq', 't3', 'zero', 'fr_label'); a.nop()
+            # bpm_tab entry = 3 x u16 (main, max, min) -> offset = song_id * 6 + (mode - 1) * 2
+            a.op('sll', 't3', 't2', 2); a.op('sll', 't2', 't2', 1); a.op('addu', 't2', 't2', 't3')
+            a.op('addiu', 't1', 't1', -1); a.op('sll', 't1', 't1', 1); a.op('addu', 't2', 't2', 't1')
+            a.li('t3', bpm_tab); a.op('addu', 't3', 't3', 't2')
+            a.op('lhu', 't9', 0, 't3')
+            a.op('blez', 't9', 'fr_label'); a.nop()
+            a.op('lhu', 'v0', C_TARGET, 's0')                # hs = (target * 20 / bpm + 1) / 2
+            a.op('sll', 'v1', 'v0', 4); a.op('sll', 'v0', 'v0', 2); a.op('addu', 'v0', 'v0', 'v1')
+            a.op('divu', 'v0', 't9'); a.op('mflo', 'v0')
+            a.op('addiu', 'v0', 'v0', 1); a.op('srl', 't4', 'v0', 1)
+            a.op('slti', 'v0', 't4', HS_MIN); a.op('addiu', 'v1', 'zero', HS_MIN); a.op('movn', 't4', 'v1', 'v0')
+            a.op('slti', 'v0', 't4', 101); a.op('addiu', 'v1', 'zero', 100); a.op('movz', 't4', 'v1', 'v0')
+            a.op('sb', 't4', C_HS1, 's0')
+            a.op('sb', 't4', S_LASTHS, 's1'); a.op('sh', 't9', S_LASTBPM, 's1')
+            a.op('addiu', 'v0', 'zero', 1); a.op('sb', 'v0', S_OPT_AUTO, 's1')
+        L('fr_label')
+        for k in range(hs_opt):
+            a.li('a0', hs_tab + HS_REC * k); a.op('lbu', 'a1', C_HS1, 's0')
+            a.op('jal', 'hslabel'); a.nop()
         a.op('beq', 'zero', 'zero', 'fr_ret'); a.nop()
         # play screen: SELECT toggles SUDDEN+ on/off; draw SUDDEN+ / ROOF / LIFT covers
         L('fr_play')
         a.op('lw', 't1', S_PLAY, 's1'); a.op('subu', 't1', 's2', 't1'); a.op('sltiu', 't1', 't1', 3)
         a.op('beq', 't1', 'zero', 'fr_fsr'); a.nop()
-        for k in range(1, hs_n):
+        for k in range(hs_opt, hs_n):
             a.li('a0', hs_tab + HS_REC * k); a.op('lbu', 'a1', S_HSNOW, 's1')
             a.op('jal', 'hslabel'); a.nop()
         a.op('lbu', 't0', S_SUD_INIT, 's1')
@@ -497,6 +580,23 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         # リザルト画面: FAST/SLOW 表示が ON なら、リザルトの場面が動いていて画面のフェード中でないときだけ、その曲の
         # FAST / SLOW の回数を右下に出す（前後のローディングでは場面のハンドラがないので出ない）
         L('fr_fsr')
+        # リザルトのクイックリトライ: （白・緑・赤）のどれかと（黄・青）のどれかを同時に押し続けたら、リザルトを終えてオプションへ
+        a.op('lbu', 't0', C_RETRY, 's0'); a.op('beq', 't0', 'zero', 'fr_rr_end'); a.nop()
+        a.op('lw', 't1', GP_HANDLER, 'gp'); a.li('t2', RR_LO); a.op('subu', 't1', 't1', 't2')
+        a.li('t2', RR_HI - RR_LO); a.op('sltu', 't1', 't1', 't2'); a.op('beq', 't1', 'zero', 'fr_rr_no'); a.nop()
+        a.op('lw', 't1', GP_FADE, 'gp'); a.op('lw', 't2', GP_FADE_TO, 'gp')
+        a.op('bne', 't1', 't2', 'fr_rr_no'); a.nop()
+        a.li('t2', POPN_ALL); a.op('lhu', 't0', 2, 't2')
+        a.op('andi', 't1', 't0', B_ODD_POPN); a.op('beq', 't1', 'zero', 'fr_rr_no'); a.nop()
+        a.op('andi', 't1', 't0', B_EVEN_POPN); a.op('beq', 't1', 'zero', 'fr_rr_no'); a.nop()
+        a.op('lbu', 't0', S_RR_HOLD, 's1'); a.op('addiu', 't0', 't0', 1); a.op('sb', 't0', S_RR_HOLD, 's1')
+        a.op('slti', 't1', 't0', RR_FRAMES); a.op('bne', 't1', 'zero', 'fr_rr_end'); a.nop()
+        a.op('addiu', 't0', 'zero', 1); a.op('sb', 't0', S_RR, 's1'); a.op('sb', 'zero', S_RR_HOLD, 's1')
+        a.op('sw', 't0', RR_DONE, 'gp')
+        a.op('beq', 'zero', 'zero', 'fr_rr_end'); a.nop()
+        L('fr_rr_no')
+        a.op('sb', 'zero', S_RR_HOLD, 's1')
+        L('fr_rr_end')
         a.op('lbu', 't0', C_FS, 's0'); a.op('beq', 't0', 'zero', 'fr_csel'); a.nop()
         a.op('lw', 't1', GP_HANDLER, 'gp')
         a.li('t2', RESULT_LO); a.op('subu', 't1', 't1', 't2')
@@ -519,7 +619,8 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             a.op('jal', 'rect'); a.nop()
             a.li('t8', YELLOW); a.op('jal', 'color'); a.nop()
             a.op('lbu', 't0', S_CVER, 's1'); a.op('sll', 't0', 't0', 2)
-            a.li('t1', cver_blobs); a.op('addu', 't1', 't1', 't0'); a.op('lw', 'a0', 0, 't1')
+            a.move('t2', 't0'); by_lang('t3', cver_blobs)
+            a.op('addu', 't1', 't3', 't2'); a.op('lw', 'a0', 0, 't1')
             a.op('lhu', 't2', 2, 'a0'); a.op('srl', 't2', 't2', 1)
             a.op('addiu', 'a1', 'zero', 256); a.op('subu', 'a1', 'a1', 't2')
             a.op('addiu', 'a2', 'zero', 9)
@@ -649,10 +750,10 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             a.op('addiu', reg, 'zero', v)
         a.op('jal', 'rect'); a.nop()
         a.li('t8', CYAN); a.op('jal', 'color'); a.nop()
-        a.li('a0', title); a.op('addiu', 'a1', 'zero', X_LABEL); a.op('addiu', 'a2', 'zero', Y_TITLE)
+        by_lang('a0', title); a.op('addiu', 'a1', 'zero', X_LABEL); a.op('addiu', 'a2', 'zero', Y_TITLE)
         a.op('jal', 'blob'); a.nop()
         for k, fb in enumerate(footer):
-            a.li('a0', fb); a.op('addiu', 'a1', 'zero', X_LABEL); a.op('addiu', 'a2', 'zero', Y_FOOT + 20 * k)
+            by_lang('a0', fb); a.op('addiu', 'a1', 'zero', X_LABEL); a.op('addiu', 'a2', 'zero', Y_FOOT + 20 * k)
             a.op('jal', 'blob'); a.nop()
         a.op('addu', 's2', 'zero', 'zero')                  # item number
         L('mn_item')
@@ -660,7 +761,7 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('lbu', 't1', S_CUR, 's1'); a.op('xor', 't1', 't1', 's2'); a.op('movz', 't8', 't0', 't1')
         a.op('jal', 'color'); a.nop()
         a.op('addiu', 't0', 'zero', ITEM_SIZE); a.op('mult', 's2', 't0'); a.op('mflo', 't0')
-        a.li('s7', itab); a.op('addu', 's7', 's7', 't0')    # s7 = item (kept in a stack slot over hs_text)
+        a.move('t2', 't0'); by_lang('s7', itabs); a.op('addu', 's7', 's7', 't2')    # s7 = item (kept in a stack slot over hs_text)
         a.op('sw', 's7', S_TMP + 20, 's1')
         a.op('addiu', 't0', 'zero', DY); a.op('mult', 's2', 't0'); a.op('mflo', 't0')
         a.op('addiu', 't0', 't0', Y_ITEM); a.op('sw', 't0', S_TMP + 24, 's1')
@@ -723,7 +824,7 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('lhu', 't0', S_LASTBPM, 's1')
         a.op('beq', 't0', 'zero', 'mn_ret'); a.nop()
         a.li('t8', GRAY); a.op('jal', 'color'); a.nop()
-        a.li('a0', info); a.op('addiu', 'a1', 'zero', X_LABEL); a.op('addiu', 'a2', 'zero', Y_INFO)
+        by_lang('a0', info); a.op('addiu', 'a1', 'zero', X_LABEL); a.op('addiu', 'a2', 'zero', Y_INFO)
         a.op('jal', 'blob'); a.nop()
         a.op('addiu', 's4', 's1', S_VBUF)
         ch('B'); ch('P'); ch('M'); ch(' ')
@@ -744,7 +845,13 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('lhu', 't1', 0, 'a0'); a.li('t2', slotmap); a.op('addu', 't2', 't2', 't1'); a.op('lbu', 't2', 0, 't2')
         a.op('addiu', 't1', 'zero', 0xff); a.op('beq', 't1', 't2', 'hl_ret'); a.nop()
         a.op('sll', 't1', 't2', 3); a.op('addu', 't1', 't1', 't2'); a.op('sll', 't1', 't1', 2)
-        a.li('t2', SS.SLOTS); a.op('addu', 't1', 't1', 't2'); a.op('lw', 't1', 0x10, 't1')    # 先頭のページ
+        a.li('t2', SS.SLOTS); a.op('addu', 't1', 't1', 't2')
+        # シート → スロットの表は古い値が残るので、今そのスロットにあるのがこのシートか、定義の値で確かめる
+        a.op('lw', 't2', 0xc, 't1'); a.op('lhu', 't3', 16, 'a0'); a.op('bne', 't2', 't3', 'hl_ret'); a.nop()
+        a.op('lw', 't2', 8, 't1'); a.op('lhu', 't3', 18, 'a0'); a.op('bne', 't2', 't3', 'hl_ret'); a.nop()
+        a.op('lw', 't2', 4, 't1'); a.op('lw', 't3', 0x14, 't1'); a.op('subu', 't2', 't2', 't3')
+        a.op('lw', 't3', 20, 'a0'); a.op('bne', 't2', 't3', 'hl_ret'); a.nop()
+        a.op('lw', 't1', 0x10, 't1')                                                          # 先頭のページ
         a.op('lhu', 't2', 2, 'a0'); a.op('addu', 't1', 't1', 't2')
         a.op('sltiu', 't2', 't1', 32); a.op('beq', 't2', 'zero', 'hl_ret'); a.nop()
         a.li('t2', SS.PAGE_SIZE); a.op('mult', 't1', 't2'); a.op('mflo', 't1')
@@ -900,6 +1007,87 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('sh', 'zero', _lo(st + S_FS_CNT + 2), 'at')
         a.op('j', SEL_HANDLER); a.nop()
 
+        # ======== 選曲の入力（止まっているとき、0x1bca38）: 黄ボタンの単押しで 1 つ先 / 前の見出しへ
+        YREGS = ['ra', 's1', 's2']
+        L('sel_input')
+        save(YREGS, 0x30)
+        a.op('jal', SEL_INPUT); a.nop()
+        lst('s1'); a.op('lw', 's2', GP_FRAME, 'gp')
+        a.li('t9', POPN_ALL); a.op('lhu', 't1', 2, 't9')
+        a.li('t2', PAD_TYPE); a.op('lw', 't2', 0, 't2'); a.op('addiu', 't3', 'zero', 2)
+        a.op('beq', 't2', 't3', 'yl_pad'); a.nop()
+        a.li('t2', RAW_PAD0); a.op('lhu', 't2', 2, 't2')       # ほかのコントローラー: L1 / R1
+        a.op('andi', 't3', 't2', 4); a.op('srl', 't3', 't3', 1); a.op('or', 't1', 't1', 't3')
+        a.op('andi', 't3', 't2', 8); a.op('sll', 't3', 't3', 4); a.op('or', 't1', 't1', 't3')
+        L('yl_pad')
+        a.op('andi', 't1', 't1', B_YL | B_YR)
+        a.op('lbu', 't2', S_YPREV, 's1'); a.op('sb', 't1', S_YPREV, 's1')
+        a.op('addiu', 't3', 'zero', B_YL | B_YR)
+        a.op('beq', 't1', 't3', 'yl_cancel'); a.nop()          # 同時押し（譜面の切り替え）は単押しではない
+        a.op('beq', 't1', 'zero', 'yl_up'); a.nop()
+        a.op('bne', 't2', 'zero', 'yl_ret'); a.nop()
+        a.op('sb', 't1', S_YCAND, 's1'); a.op('sw', 's2', S_YFRAME, 's1')
+        a.op('beq', 'zero', 'zero', 'yl_ret'); a.nop()
+        L('yl_up')
+        a.op('lbu', 't1', S_YCAND, 's1')
+        a.op('beq', 't1', 'zero', 'yl_ret'); a.op('sb', 'zero', S_YCAND, 's1')
+        a.op('lw', 't2', S_YFRAME, 's1'); a.op('subu', 't2', 's2', 't2'); a.op('sltiu', 't2', 't2', YEL_TAP)
+        a.op('beq', 't2', 'zero', 'yl_ret'); a.nop()
+        a.li('t2', SEL_MOVE); a.op('lbu', 't2', 0, 't2')
+        a.op('lbu', 't3', S_OPEN, 's1'); a.op('or', 't2', 't2', 't3')
+        a.op('bne', 't2', 'zero', 'yl_ret'); a.nop()
+        a.op('sltiu', 's2', 't1', B_YR); a.op('xori', 's2', 's2', 1)               # 0 = 左（前）、1 = 右（次）
+        a.op('jal', SEL_KIND); a.op('addu', 'a0', 'zero', 'zero')
+        a.op('andi', 'v0', 'v0', 0xff)
+        a.op('addiu', 'a0', 's2', 5); a.op('addiu', 't1', 'zero', KIND_LEVEL)
+        a.op('beq', 'v0', 't1', 'yl_jump'); a.nop()
+        a.op('addiu', 'a0', 's2', 7); a.op('addiu', 't1', 'zero', KIND_NAME)
+        a.op('bne', 'v0', 't1', 'yl_ret'); a.nop()
+        L('yl_jump')
+        a.op('addiu', 't1', 'zero', 1); a.op('sb', 't1', S_YFINE, 's1')
+        a.op('jal', JUMP); a.nop()
+        a.op('sb', 'zero', S_YFINE, 's1')
+        a.op('addiu', 'a0', 'zero', B_YL); a.op('addiu', 't1', 'zero', B_YR); a.op('movn', 'a0', 't1', 's2')
+        a.op('jal', BTN_LAMP); a.nop()
+        a.op('beq', 'zero', 'zero', 'yl_ret'); a.nop()
+        L('yl_cancel')
+        a.op('sb', 'zero', S_YCAND, 's1')
+        L('yl_ret')
+        restore(YREGS, 0x30)
+        a.op('jr', 'ra'); a.nop()
+
+        # ジャンプの単位: レベルそのもの（a0 = 曲、a1 = 譜面）。単押しでなければ元の単位
+        L('jump_level')
+        a.op('lui', 't0', _hi(st + S_YFINE)); a.op('lbu', 't0', _lo(st + S_YFINE), 't0')
+        a.op('bne', 't0', 'zero', 'jl_fine'); a.nop()
+        a.op('j', JUMP_LEVEL); a.nop()
+        L('jl_fine')
+        a.op('addiu', 'sp', 'sp', -16); a.op('sd', 'ra', 0, 'sp')
+        a.op('jal', LEVEL_GET); a.nop()
+        a.op('slt', 't0', 'v0', 'zero'); a.op('movn', 'v0', 'zero', 't0')
+        a.op('ld', 'ra', 0, 'sp'); a.op('addiu', 'sp', 'sp', 16)
+        a.op('jr', 'ra'); a.op('andi', 'v0', 'v0', 0xff)
+
+        # ジャンプの単位: ジャンル名の先頭の字（カタカナは表でまとめる、英字は大文字に、ほかは上位バイトごと）
+        L('jump_name')
+        a.op('lui', 't0', _hi(st + S_YFINE)); a.op('lbu', 't0', _lo(st + S_YFINE), 't0')
+        a.op('bne', 't0', 'zero', 'jn_fine'); a.nop()
+        a.op('j', JUMP_NAME); a.nop()
+        L('jn_fine')
+        for w in name_code:
+            a.word(w)
+        a.op('srl', 't0', 'a1', 8); a.op('andi', 't1', 'a1', 0xff)
+        a.op('addiu', 't2', 'zero', 0x83); a.op('bne', 't0', 't2', 'jn_eng'); a.nop()
+        a.li('t2', kana_tab); a.op('addu', 't2', 't2', 't1')
+        a.op('jr', 'ra'); a.op('lbu', 'v0', 0, 't2')
+        L('jn_eng')
+        a.op('addiu', 't2', 'zero', 0x82); a.op('bne', 't0', 't2', 'jn_other'); a.nop()
+        a.op('slti', 't2', 't1', 0x59); a.op('bne', 't2', 'zero', 'jn_other'); a.nop()      # 数字はまとめる
+        a.op('slti', 't2', 't1', 0x81); a.op('addiu', 't3', 't1', -0x21); a.op('movz', 't1', 't3', 't2')
+        a.op('jr', 'ra'); a.op('ori', 'v0', 't1', 0x8200)
+        L('jn_other')
+        a.op('jr', 'ra'); a.op('ori', 'v0', 't0', 0x4000)
+
         # ======== main-loop pad hook (jal at 0x142dc0, right after 0x142860 and BEFORE 0x13e800):
         # Handles MOD menu input on music select and zeroes ALL pad buffers BEFORE 0x13e800 copies them
         # into secondary buffers, so no select-screen task can ever see a button press.
@@ -985,49 +1173,10 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         L('opt')
         save(SREGS, 0x40)
         lcfg('s0'); lst('s1')
-        a.op('lw', 't0', GP_FRAME, 'gp')
-        a.op('lw', 't1', S_OPT, 's1'); a.op('sw', 't0', S_OPT, 's1')
-        # On the first frame entering the option screen in auto mode, pre-fill C_HS1 & OPT_WORD
-        # with the nearest 0.1 hi-speed for the selected song's main BPM so the player can adjust it.
-        if bpm_tab is not None and bpm_count > 0:
-            a.op('subu', 't1', 't0', 't1'); a.op('sltiu', 't1', 't1', 3)
-            a.op('bne', 't1', 'zero', 'op_auto_done'); a.nop()
-            a.op('lbu', 't1', C_MODE, 's0')
-            a.op('beq', 't1', 'zero', 'op_auto_done'); a.nop()
-            a.li('t2', CUR_SONG_ID); a.op('lw', 't2', 0, 't2')
-            a.op('sltiu', 't3', 't2', bpm_count)
-            a.op('beq', 't3', 'zero', 'op_auto_done'); a.nop()
-            # bpm_tab entry = 3 x u16 (main, max, min) -> offset = song_id * 6 + (mode - 1) * 2
-            a.op('sll', 't3', 't2', 2); a.op('sll', 't2', 't2', 1); a.op('addu', 't2', 't2', 't3')
-            a.op('addiu', 't1', 't1', -1); a.op('sll', 't1', 't1', 1); a.op('addu', 't2', 't2', 't1')
-            a.li('t3', bpm_tab); a.op('addu', 't3', 't3', 't2')
-            a.op('lhu', 't9', 0, 't3')
-            a.op('blez', 't9', 'op_auto_done'); a.nop()
-            a.op('lhu', 'v0', C_TARGET, 's0')                # hs = (target * 20 / bpm + 1) / 2
-            a.op('sll', 'v1', 'v0', 4); a.op('sll', 'v0', 'v0', 2); a.op('addu', 'v0', 'v0', 'v1')
-            a.op('divu', 'v0', 't9'); a.op('mflo', 'v0')
-            a.op('addiu', 'v0', 'v0', 1); a.op('srl', 't4', 'v0', 1)
-            a.op('slti', 'v0', 't4', 10); a.op('addiu', 'v1', 'zero', 10); a.op('movn', 't4', 'v1', 'v0')
-            a.op('slti', 'v0', 't4', 101); a.op('addiu', 'v1', 'zero', 100); a.op('movz', 't4', 'v1', 'v0')
-            a.op('slti', 'v0', 't4', HS_MIN); a.op('movn', 't4', 'zero', 'v0')       # 1.0 = OFF
-            a.op('sb', 't4', C_HS1, 's0')
-            a.op('sb', 't4', S_LASTHS, 's1'); a.op('sh', 't9', S_LASTBPM, 's1')
-            a.op('addiu', 'v0', 'zero', 1); a.op('sb', 'v0', S_OPT_AUTO, 's1')
-            # Sync OPT_WORD native hi-speed bit to nearest lower native step
-            a.op('addiu', 't5', 'zero', HS_BIT); a.op('movz', 't5', 'zero', 't4')
-            a.li('t7', OPT_WORD); a.op('lw', 'v0', 0, 't7')
-            a.op('addiu', 'v1', 'zero', -0x1ffd); a.op('and', 'v0', 'v0', 'v1'); a.op('or', 'v0', 'v0', 't5')
-            a.op('sw', 'v0', 0, 't7')
-            L('op_auto_done')
-        # Always keep OPT_WORD native hi-speed bit non-zero while C_HS1 != 0 so the game renders
-        # the 'HI-SPEED' capsule (not 'HI-SPEED OFF') cleanly underneath our '×X.Y' label.
-        a.op('lbu', 't4', C_HS1, 's0')
-        a.op('beq', 't4', 'zero', 'op_sync_done'); a.nop()
-        a.op('addiu', 't5', 'zero', HS_BIT)
+        # ゲームの段は常に ON（×2.5）: 'HI-SPEED' の絵が出て、値の絵は hslabel が書き換える
         a.li('t7', OPT_WORD); a.op('lw', 'v0', 0, 't7')
-        a.op('addiu', 'v1', 'zero', -0x1ffd); a.op('and', 'v0', 'v0', 'v1'); a.op('or', 'v0', 'v0', 't5')
+        a.op('addiu', 'v1', 'zero', -0x1ffd); a.op('and', 'v0', 'v0', 'v1'); a.op('ori', 'v0', 'v0', HS_BIT)
         a.op('sw', 'v0', 0, 't7')
-        L('op_sync_done')
         a.li('t9', POPN_ALL)
         a.op('lhu', 't1', 2, 't9'); a.op('lhu', 't2', 0, 't9')
         a.op('andi', 't1', 't1', B_BL | B_BR); a.op('andi', 't2', 't2', B_BL | B_BR)
@@ -1050,23 +1199,14 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         L('op_step')
         a.op('lbu', 't4', C_HS1, 's0')
         a.op('bgtz', 'a1', 'op_inc'); a.nop()
-        a.op('addiu', 't4', 't4', -1)                          # down: OFF -> 10.0, 1.1 -> OFF
-        a.op('slt', 'v0', 't4', 'zero'); a.op('addiu', 'v1', 'zero', 100); a.op('movn', 't4', 'v1', 'v0')
-        a.op('slti', 'v0', 't4', HS_MIN); a.op('movn', 't4', 'zero', 'v0')
+        a.op('addiu', 't4', 't4', -1)                          # down: 1.0 -> 10.0
+        a.op('slti', 'v0', 't4', HS_MIN); a.op('addiu', 'v1', 'zero', 100); a.op('movn', 't4', 'v1', 'v0')
         a.op('beq', 'zero', 'zero', 'op_set'); a.nop()
         L('op_inc')
-        a.op('addiu', 't4', 't4', 1)                           # up: OFF -> 1.1, 10.0 -> OFF
-        a.op('slti', 'v0', 't4', HS_MIN); a.op('addiu', 'v1', 'zero', HS_MIN); a.op('movn', 't4', 'v1', 'v0')
-        a.op('xori', 'v0', 't4', 101); a.op('movz', 't4', 'zero', 'v0')
+        a.op('addiu', 't4', 't4', 1)                           # up: 10.0 -> 1.0
+        a.op('xori', 'v0', 't4', 101); a.op('addiu', 'v1', 'zero', HS_MIN); a.op('movz', 't4', 'v1', 'v0')
         L('op_set')
         a.op('sb', 't4', C_HS1, 's0')
-        a.op('addu', 't5', 'zero', 'zero')                   # the game's option bits: nearest lower step
-        a.op('beq', 't4', 'zero', 'op_word'); a.nop()
-        a.op('addiu', 't5', 'zero', HS_BIT)
-        L('op_word')
-        a.li('t7', OPT_WORD); a.op('lw', 'v0', 0, 't7')
-        a.op('addiu', 'v1', 'zero', -0x1ffd); a.op('and', 'v0', 'v0', 'v1'); a.op('or', 'v0', 'v0', 't5')
-        a.op('sw', 'v0', 0, 't7')
         L('op_save')
         a.op('beq', 'zero', 'zero', 'op_clear')
         a.op('sb', 't3', S_REP, 's1')
@@ -1079,21 +1219,15 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('addiu', 't8', 't8', -1)
         a.op('bne', 't8', 'zero', 'op_cl')
         a.op('addiu', 't7', 't7', 2)
-        # Sync the native P1 HI-SPEED white-outlined label object (0x1aa241c): state 2 = ON, state 7 = OFF.
+        # Sync the native P1 HI-SPEED white-outlined label object (0x1aa241c): state 7 (OFF) -> 2 (ON).
         a.li('t7', OPT_HS_OBJ); a.op('lw', 's2', 0, 't7')
         a.op('beq', 's2', 'zero', 'op_ui_done'); a.nop()
         a.move('a0', 's2'); a.op('jal', OPT_OBJ_GET); a.nop()
         a.op('beq', 'v0', 'zero', 'op_ui_done'); a.nop()
         a.op('lw', 't0', 0x64, 'v0')
         a.op('addiu', 't1', 'zero', 7)
-        a.op('lbu', 't4', C_HS1, 's0')
-        a.op('beq', 't4', 'zero', 'op_ui_off'); a.nop()
         a.op('bne', 't0', 't1', 'op_ui_done'); a.nop()
         a.move('a0', 's2'); a.op('jal', OPT_OBJ_SHOW); a.op('addiu', 'a1', 'zero', 2)
-        a.op('beq', 'zero', 'zero', 'op_ui_done'); a.nop()
-        L('op_ui_off')
-        a.op('beq', 't0', 't1', 'op_ui_done'); a.nop()
-        a.move('a0', 's2'); a.op('jal', OPT_OBJ_HIDE); a.op('addiu', 'a1', 'zero', 7)
         L('op_ui_done')
         a.op('jal', OPT_INPUT); a.nop()
         restore(SREGS, 0x40)
@@ -1165,17 +1299,14 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('sll', 'v1', 'v0', 4); a.op('sll', 'v0', 'v0', 2); a.op('addu', 'v0', 'v0', 'v1')
         a.op('divu', 'v0', 't9'); a.op('mflo', 'v0')
         a.op('addiu', 'v0', 'v0', 1); a.op('srl', 't2', 'v0', 1)
-        a.op('slti', 'v0', 't2', 10); a.op('addiu', 'v1', 'zero', 10); a.op('movn', 't2', 'v1', 'v0')
+        a.op('slti', 'v0', 't2', HS_MIN); a.op('addiu', 'v1', 'zero', HS_MIN); a.op('movn', 't2', 'v1', 'v0')
         a.op('slti', 'v0', 't2', 101); a.op('addiu', 'v1', 'zero', 100); a.op('movz', 't2', 'v1', 'v0')
         a.op('sb', 't2', S_LASTHS, 't1'); a.op('sh', 't9', S_LASTBPM, 't1')
         L('sp_have')
         a.op('bne', 's4', 'zero', 'sp_p2'); a.nop()
-        a.op('sb', 't2', S_HSNOW, 't1')                      # 1P: 表示用の値とゲームの値（×2.5 の段か OFF）
-        a.op('addu', 'a2', 'zero', 'zero'); a.op('slti', 'v0', 't2', HS_MIN)
-        a.op('bne', 'v0', 'zero', 'sp_off'); a.nop()
+        a.op('beq', 't2', 'zero', 'sp_p2')                   # まだ設定が入っていない: ゲームの値のまま
+        a.op('sb', 't2', S_HSNOW, 't1')                      # 1P: 表示用の値とゲームの値（×2.5 の段）
         a.op('addiu', 'a2', 'zero', HS_BIT)
-        L('sp_off')
-        a.op('beq', 't2', 'zero', 'sp_p2'); a.nop()          # 設定 OFF: ゲームの値のまま
         a.li('t7', OPT_WORD); a.op('lw', 'v0', 0, 't7')
         a.op('addiu', 'v1', 'zero', -0x1ffd); a.op('and', 'v0', 'v0', 'v1'); a.op('or', 'v0', 'v0', 'a2')
         a.op('sw', 'v0', 0, 't7')
@@ -1458,6 +1589,44 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('jr', 'ra')
         a.op('addiu', 'sp', 'sp', 32)
 
+        # ======== リザルトのクイックリトライ
+        L('rr_enter')                                      # オプション画面の最初: PLAYINFO を控える
+        a.op('addiu', 'sp', 'sp', -16); a.op('sd', 'ra', 0, 'sp')
+        a.li('a0', rr_bak); a.li('a1', PLAYINFO); a.op('jal', MEMCPY); a.op('addiu', 'a2', 'zero', PLAYINFO_SIZE)
+        a.op('ld', 'ra', 0, 'sp'); a.op('j', OPT_ENTER_ORIG); a.op('addiu', 'sp', 'sp', 16)
+        L('rr_loop')                                       # リザルトの画面の繰り返し: 決まったら残りを飛ばす
+        a.op('lui', 't0', _hi(st + S_RR)); a.op('lbu', 't0', _lo(st + S_RR), 't0')
+        a.op('bne', 't0', 'zero', 'rr_skip'); a.nop()
+        a.op('j', RR_STEP); a.nop()
+        L('rr_skip')
+        a.op('j', RR_EXIT); a.op('addu', 's0', 'zero', 'zero')
+        L('rr_restore')                                    # オプションに入ったときの状態へ（選んだオプションは残す）
+        a.op('addiu', 'sp', 'sp', -32); a.op('sd', 'ra', 0, 'sp')
+        a.li('t0', PLAYINFO)
+        a.op('lw', 't1', 0x10, 't0'); a.op('sw', 't1', 8, 'sp'); a.op('lw', 't1', 0x14, 't0'); a.op('sw', 't1', 12, 'sp')
+        a.li('a1', rr_bak); a.li('a0', PLAYINFO); a.op('jal', MEMCPY); a.op('addiu', 'a2', 'zero', PLAYINFO_SIZE)
+        a.li('t0', PLAYINFO)
+        a.op('lw', 't1', 8, 'sp'); a.op('sw', 't1', 0x10, 't0'); a.op('lw', 't1', 12, 'sp'); a.op('sw', 't1', 0x14, 't0')
+        a.op('lui', 't0', _hi(st + S_RR)); a.op('sb', 'zero', _lo(st + S_RR), 't0')
+        a.op('lui', 't0', _hi(st + S_FS_CNT))
+        a.op('sh', 'zero', _lo(st + S_FS_CNT), 't0'); a.op('sh', 'zero', _lo(st + S_FS_CNT + 2), 't0')
+        a.op('ld', 'ra', 0, 'sp'); a.op('jr', 'ra'); a.op('addiu', 'sp', 'sp', 32)
+        for k_, (_, back, target) in enumerate(RR_SITES):
+            L('rr_call%d' % k_)
+            a.op('addiu', 'sp', 'sp', -16); a.op('sd', 'ra', 0, 'sp')
+            a.op('lui', 't0', _hi(st + S_RR)); a.op('sb', 'zero', _lo(st + S_RR), 't0')
+            a.op('jal', RESULT_RUN); a.nop()
+            a.op('lui', 't0', _hi(st + S_RR)); a.op('lbu', 't0', _lo(st + S_RR), 't0')
+            a.op('bne', 't0', 'zero', 'rr_go%d' % k_); a.op('ld', 'ra', 0, 'sp')
+            a.op('jr', 'ra'); a.op('addiu', 'sp', 'sp', 16)
+            L('rr_go%d' % k_)
+            a.op('jal', 'rr_restore'); a.op('addiu', 'sp', 'sp', 16)
+            if back and back[0] == 'free':
+                a.li('t0', PLAYINFO); a.op('sw', back[1], 8, 't0')
+            elif back:
+                a.op('addiu', back[0], 'zero', back[1])
+            a.op('j', target); a.nop()
+
         # ======== 1 曲ごとのオートセーブ
         # リザルトの最初（jal 0x156820 の代わり）: 成績を書いた後、MOD の設定とゲームのオートセーブが両方 ON なら
         # 保存用のスレッドを始める
@@ -1585,15 +1754,18 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             a.op('jr', 'ra'); a.op('addiu', 'sp', 'sp', 32)
 
             # 1P char select input hook (jal at 0x184e94): green L/R switches version and rebuilds grid
-            L('csel_input')
+            L('csel_tick')                                     # 画面が出ている印（入力の処理はスクロール中は呼ばれない）
             a.op('lui', 't0', _hi(st + S_CSEL))
             a.op('lw', 't1', GP_FRAME, 'gp'); a.op('sw', 't1', _lo(st + S_CSEL), 't0')
+            a.op('lui', 'v0', 0x1ad)
+            a.op('j', CSEL_TICK_HOOK + 8); a.nop()
+            L('csel_input')
             a.li('t2', POPN_ALL); a.op('lhu', 't2', 0, 't2')       # pressed buttons
             a.op('andi', 't3', 't2', B_GL | B_GR)
             a.op('bne', 't3', 'zero', 'ci_chg'); a.nop()
             a.op('j', CSEL_IN_ORIG); a.nop()
             L('ci_chg')
-            a.op('addiu', 'sp', 'sp', -16); a.op('sd', 'ra', 0, 'sp')
+            a.op('addiu', 'sp', 'sp', -16); a.op('sd', 'ra', 0, 'sp'); a.op('sd', 't3', 8, 'sp')
             a.op('lui', 't0', _hi(st + S_CVER)); a.op('lbu', 't1', _lo(st + S_CVER), 't0')
             a.op('andi', 't3', 't2', B_GL)
             a.op('beq', 't3', 'zero', 'ci_inc'); a.nop()
@@ -1612,8 +1784,28 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             a.op('jal', CSEL_BUILD_NODES); a.nop()
             a.op('addu', 'a0', 'zero', 'zero')
             a.op('jal', CSEL_RESET_CUR); a.op('addu', 'a1', 'zero', 'zero')
+            # その枠の先頭のキャラ（ミミ）を選ぶ
+            a.op('lui', 't0', _hi(st + S_CVER)); a.op('lbu', 't1', _lo(st + S_CVER), 't0')
+            a.li('t2', csel_first); a.op('sll', 't1', 't1', 1); a.op('addu', 't2', 't2', 't1')
+            a.op('lhu', 'a1', 0, 't2')
+            a.op('jal', CSEL_SET_CHAR); a.op('addu', 'a0', 'zero', 'zero')
+            a.li('a0', SE_CURSOR); a.op('jal', SE_PLAY); a.nop()
+            a.op('jal', GUIDE_FLASH); a.op('ld', 'a0', 8, 'sp')          # 押した緑を光らせる（純正のボタンと同じ）
             a.op('ld', 'ra', 0, 'sp'); a.op('addiu', 'sp', 'sp', 16)
             a.op('jr', 'ra'); a.op('addu', 'v0', 'zero', 'zero')
+
+            # 案内: キャラセレクト中だけ緑（左 = ↑、右 = ↓）も使うボタンとして純正の絵で描かせる
+            L('csel_guide')
+            a.op('lui', 't0', _hi(st + S_CSEL)); a.op('lw', 't0', _lo(st + S_CSEL), 't0')
+            a.op('lw', 't1', GP_FRAME, 'gp'); a.op('subu', 't1', 't1', 't0'); a.op('sltiu', 't1', 't1', 3)
+            a.op('addiu', 't0', 'zero', -1); a.op('addiu', 't2', 'zero', -1)
+            a.op('beq', 't1', 'zero', 'cgd_set'); a.op('addiu', 'v1', 'zero', 0x1bb)
+            a.op('addiu', 't0', 'zero', GUIDE_UP); a.op('addiu', 't2', 'zero', GUIDE_DOWN)
+            a.op('addiu', 'v1', 'zero', 0x1bb | B_GL | B_GR)
+            L('cgd_set')
+            a.op('lui', 'v0', _hi(GUIDE_TAB))
+            a.op('sw', 't0', _lo(GUIDE_TAB + 0xc), 'v0'); a.op('sw', 't2', _lo(GUIDE_TAB + 0x1c), 'v0')
+            a.op('j', GUIDE_HOOK + 8); a.nop()
         L('lane')
         for k, w in enumerate(_lane_words()):
             if k == LANE_LOAD:
@@ -1636,6 +1828,11 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
     assert _ins(elf, fo, SEL_HANDLER_LUI) == 0x3c04001c and _ins(elf, fo, SEL_HANDLER_ADDIU) == 0x2484c8f0
     _put(elf, fo, SEL_HANDLER_LUI, 0x3c040000 | _hi(A('sel')))
     _put(elf, fo, SEL_HANDLER_ADDIU, 0x24840000 | (_lo(A('sel')) & 0xffff))
+    _put(elf, fo, SEL_INPUT_SITE, jal_word(A('sel_input')), jal_word(SEL_INPUT))
+    for v in JUMP_LEVEL_SITES:
+        _put(elf, fo, v, jal_word(A('jump_level')), jal_word(JUMP_LEVEL))
+    for v in JUMP_NAME_SITES:
+        _put(elf, fo, v, jal_word(A('jump_name')), jal_word(JUMP_NAME))
     for v in OPT_CALLS:
         _put(elf, fo, v, jal_word(A('opt')), jal_word(OPT_INPUT))
     _put(elf, fo, SPEED_STORE, jal_word(A('speed')), 0x3c0501aa)
@@ -1667,6 +1864,10 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
     _put(elf, fo, RETRY_HOOK, j_word(A('retry_hook')), 0xdfbf0010)
     _put(elf, fo, RETRY_HOOK + 4, 0, 0x7bb00000)
     struct.pack_into('<6I', ext.b, as_par, 0, A('as_thread'), as_stk, AS_STACK, 0, 10)
+    _put(elf, fo, OPT_ENTER, jal_word(A('rr_enter')), jal_word(OPT_ENTER_ORIG))
+    _put(elf, fo, RR_LOOP, jal_word(A('rr_loop')), jal_word(RR_STEP))
+    for k_, (site, _, _) in enumerate(RR_SITES):
+        _put(elf, fo, site, jal_word(A('rr_call%d' % k_)), jal_word(RESULT_RUN))
     _put(elf, fo, AS_RESULT_SITE, jal_word(A('as_result')), jal_word(RESULT_INIT))
     for va in AS_JOIN_SITES:
         _put(elf, fo, va, jal_word(A('as_join')), jal_word(RESULT_END))
@@ -1675,6 +1876,8 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
     if csel_gver and cver_tab:
         _put(elf, fo, CSEL_GRID_HOOK, j_word(A('csel_grid_filter')), 0x0260902d)
         _put(elf, fo, CSEL_GRID_HOOK + 4, 0, 0x02c0882d)
+        _put(elf, fo, GUIDE_HOOK, j_word(A('csel_guide')), 0x240301bb)
+        _put(elf, fo, CSEL_TICK_HOOK, j_word(A('csel_tick')), 0x3c0201ad)
         _put(elf, fo, CSEL_IN_HOOK, jal_word(A('csel_input')), jal_word(CSEL_IN_ORIG))
         _put(elf, fo, CSEL_COLOR, j_word(A('csel_color')), 0x00043880)
         _put(elf, fo, CSEL_COLOR + 4, 0, 0x27838a78)

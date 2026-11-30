@@ -122,3 +122,6 @@ PLAY_SLOTS_OVERRIDE = {
     59: {'5N': 358, '9N': 362, '9H': 371, '9EX': 380},  # neu spans 3 consecutive blocks
     71: {'5N': 567, '9N': 571, '9H': 572, '9EX': 573},  # 愛をとりもどせ!!
 }
+
+# 同じジャンル名（またはノーツ数）の別の曲があるが、重複ではない曲（REPORT 4.56）
+NOT_DUP = {55}                                         # ダークネス３ / Quiet（PMP2 の Runnin' Away とノーツ数が同じ）

@@ -9,12 +9,12 @@ Python tools that take pop'n music 14 FEVER! (PS2, SLPM-66742) as a base and add
 
 ## Features
 
-- **957 songs** with every supported source (full build of 2026-11-29)
+- **968 songs** with every supported source (full build of 2026-11-30)
 - **Any combination of games**: duplicate songs are detected, and the version from the higher-quality source is kept
 - **Categories by game** (1-3 to 20), plus TV ANIME, CS, BEMANI and more
 - **Characters and backgrounds** converted to pop'n 14's format. PS1 and PSP characters keep the animations of their original games
-- **Character select** organized by the version each costume debuted in: green filters by version, yellow switches to other costumes of the same character
-- **Hi-speed in 0.1 steps** (x1.1 to x10.0), with the actual value shown during play
+- **Character select** organized by the version each costume debuted in: green filters by version, yellow switches to other costumes of the same character. Costumes that no song uses (Mary, the KING and others) are selectable too
+- **Hi-speed in 0.1 steps** (x1.0 to x10.0), with the actual value shown during play
 - **Arcade charts** restored for songs from portable / portable 2 where available
 - **Everything unlocked** by default (EX charts, ee'MALL, hidden songs)
 - **Previews with key sounds**, mixed for games that have no preview audio
@@ -206,11 +206,13 @@ Press pop'n buttons **2+4+6** together on music select. The menu itself is in Ja
 | Score formula | pop'n 14 / current (GREAT 0.7, GOOD 0.4) |
 | COOL window | ±4 to ±48 ms in 4 ms steps |
 
-- **Hi-speed**: on the option screen, left/right blue changes hi-speed in 0.1 steps (OFF, x1.1 to x10.0). Hold to repeat. x1.0 is the same as OFF, so it is not offered.
+- **Mod menu language**: switch between Japanese and English with "言語 / Language".
+- **Yellow buttons on music select**: in the Level and Name lists, each tap jumps to the next (previous) level or initial letter. Holding makes the original larger jumps (5 levels / kana row); press both to switch charts.
+- **Hi-speed**: on the option screen, left/right blue changes hi-speed in 0.1 steps (x1.0 to x10.0, wrapping around). Hold to repeat. The original OFF (actually x1.2) is gone.
 - **LIFT**: notes, judgment text, combo, FAST/SLOW, bombs and key beams move together with the judgment line.
 - **FAST/SLOW**: when the display is on, the counts for the song also appear at the bottom right of the result screen.
 - **Autosave after each song**: saves behind the result screen, if the game's own autosave is also on.
-- **Quick retry**: hold one of 1/3/5/7/9 and one of 2/4/6/8, then press START during play.
+- **Quick retry**: hold one of 1/3/5/7/9 and one of 2/4/6/8, then press START during play. On the result screen, hold the same two kinds of buttons to go back to the option screen.
 
 ### Character select
 

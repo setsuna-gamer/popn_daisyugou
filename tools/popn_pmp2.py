@@ -205,7 +205,7 @@ def decode_gim_banner(raw):
 
 def _pmp2_dance_to_anim_entry(ac_bytes, cache_key):
     """Convert PMP2 DANCE_CHAR AC archive (AES + AEL + GIMs) -> pop'n 14 main anim IMAGE.DAT entry."""
-    h = hashlib.sha1(('pmp2_an_v20:' + cache_key).encode('utf-8')).hexdigest()
+    h = hashlib.sha1(('pmp2_an_v23:' + cache_key).encode('utf-8')).hexdigest()
     cp = os.path.join(adpcm.CACHE, h + '.img')
     if os.path.exists(cp):
         return open(cp, 'rb').read()

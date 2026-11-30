@@ -48,8 +48,8 @@ ORIGIN.update({88: 6,             # HIP ROCK 大見解
                97: 8,             # FRESH チェイス!チェイス!チェイス!
                98: 'cs',          # CONTEMPORARY NATION BEYOND THE EARTH (pop'n 10 CS)
                99: 'cs',          # PUNKISH GIRL Knock Out Regrets (DDR STR!KE)
-               100: 'cs',         # HARD COUNTRY JET WORLD (GuitarFreaks 2ndMIX)
-               101: 'cs'})        # SKA Cassandra (GuitarFreaks 5thMIX)
+               100: 8,            # HARD COUNTRY JET WORLD (GuitarFreaks 2ndMIX)
+               101: 8})           # SKA Cassandra (GuitarFreaks 5thMIX)
 
 BAND = {69: 7,                    # INSTRUMENTAL airflow (beatmania IIDX 8th style)
         70: 5,                    # Sweet pop Sweet Illusion (GuitarFreaks 8thMIX)

@@ -105,3 +105,6 @@ BAND = {}
 STRIP_ROW = {i: r for r, i in enumerate(list(range(24)) + [None]*4 + list(range(24, 34)) + [None]*5 + list(range(36, 43))) if i is not None}
 SAME_AS_NEWER = set()
 SONGS = sorted(set(_SONGS) - SAME_AS_NEWER)
+
+# 同じジャンル名（またはノーツ数）の別の曲があるが、重複ではない曲（REPORT 4.56）
+NOT_DUP = {37}                                         # パンク / ダイナマイト

@@ -251,6 +251,10 @@ class DiscPMP:
         _, cidx, c0, _ = struct.unpack_from('<4H', self.o12, ptr)
         r11 = self.char11_by_c0[c0]
         cname = self.name_by_id.get(r11[16]) or self.name_by_id.get(r11[17]) or f'PMP_{index}'
+        return self._row_chars(r11, cname, char_ver)
+
+    def _row_chars(self, r11, cname, char_ver):
+        """キャラの表の 1 行 -> (1P / 2P のキャラ番号, 記録)。"""
         vbits = (1 << (char_ver - 1)) if 1 <= char_ver <= 14 else 0
 
         cids, recs = [], []
@@ -275,34 +279,42 @@ class DiscPMP:
             cids.append(cid); recs.append(bytes(rec))
         return tuple(cids), recs
 
-    def extra_mimi_nyami(self):
-        """Return playable pop'n 15 Mimi (c0=257) character records as [(cids, recs, ver), ...]."""
+    def extra_costumes(self):
+        """曲を取り込まない（PS2 版と重複）・曲の担当ではないが、立ち絵が新しい 15 の衣装。[(キャラ番号, 記録, 作品), ...]。
+        ユーリ・花、かごめ・空、アルト（それぞれ曲の 2P）と、15 のメドレーの MZD（キャラの表の 257）。"""
         out = []
-        for c0, cname, char_ver in ((257, 'ミミ', 15),):
-            if c0 not in self.char11_by_c0:
-                continue
-            r11 = self.char11_by_c0[c0]
+        for k in (64, 65, 66):
+            cids, recs = self.song_chars(k, 15)
+            out.append(((cids[1],), [recs[1]], 15))
+        r11 = self.char11_by_c0[257]
+        cids, recs = self._row_chars(r11, 'MZD', 15)
+        out.append(((cids[0],), [recs[0]], 15))
+        return out
+
+    def extra_mimi_nyami(self):
+        """15 のミミ・ニャミ（帽子のつばが青／黄）と、ポータブルのミミ・ニャミ（白い帽子）。[(キャラ番号, 記録, 作品), ...]。
+
+        曲の表・キャラの表から引けるのは 15 のミミだけで、ほかはディスクにデータだけがある（絵を見て番号を対応させた）。
+        番号は (アニメ, 立ち絵, アイコン, ネームプレート) の添字で、1P / 2P の組。"""
+        specs = (('ミミ', ((171, 79, 85, 92), (172, 80, 86, 93))), ('ミミ', ((285, 81, 87, 94), (286, 82, 88, 95))),
+                 ('ニャミ', ((189, 104, 114, 116), (190, 105, 115, 117))), ('ニャミ', ((287, 106, 116, 118), (288, 107, 117, 119))))
+        out = []
+        for cname, pair in specs:
             cids, recs = [], []
-            for p in range(2):
-                grp_i = max(0, r11[1 + p] - 1)
-                har_i = max(1, min(len(self.ents_har) - 1, r11[7 + p] - 1))
-                ico_i = max(1, min(len(self.ents_ico) - 1, r11[14 + p] - 1))
+            for p, (grp_i, har_i, ico_i, np_i) in enumerate(pair):
                 cid = (grp_i << 1) | p
-                if cid in self._char_cache:
-                    cids.append(cid); recs.append(self._char_cache[cid]); continue
-                raw_g = self._read_bin(self.r_g2, self.ents_g2[grp_i])
-                main_e = self._alloc_blob(_pmp1_dance_to_anim_entry(raw_g, f'pmp1_{grp_i}'))
-                pim = decode_shtxps(dec_shade(self._read_bin(self.r_har, self.ents_har[har_i])))
-                port_e = self._alloc_blob(CB.build_portrait_entry(pim, cache_key=f'pmp1_p_{har_i}'))
-                iim = self._decode_icon(ico_i)
-                self._vicons[cid] = iim
-                self._load_nameplate(cid, r11, p)
-                nptr = self._alloc_name(cname)
-                rec = bytearray(CB.build_char_record(nptr, 0, 0, port_e, main_e))
-                struct.pack_into('<I', rec, 37 * 4, char_ver)
-                self._char_cache[cid] = bytes(rec)
-                cids.append(cid); recs.append(bytes(rec))
-            out.append((tuple(cids), recs, char_ver))
+                if cid not in self._char_cache:
+                    raw_g = self._read_bin(self.r_g2, self.ents_g2[grp_i])
+                    main_e = self._alloc_blob(_pmp1_dance_to_anim_entry(raw_g, f'pmp1_{grp_i}'))
+                    pim = decode_shtxps(dec_shade(self._read_bin(self.r_har, self.ents_har[har_i])))
+                    port_e = self._alloc_blob(CB.build_portrait_entry(pim, cache_key=f'pmp1_p_{har_i}'))
+                    self._vicons[cid] = self._decode_icon(ico_i)
+                    self._vnameplates[cid] = decode_shtxps(dec_shade(self._read_bin(self.r_np, self.ents_np[np_i])))
+                    rec = bytearray(CB.build_char_record(self._alloc_name(cname), 0, 0, port_e, main_e))
+                    struct.pack_into('<I', rec, 37 * 4, 15)
+                    self._char_cache[cid] = bytes(rec)
+                cids.append(cid); recs.append(self._char_cache[cid])
+            out.append((tuple(cids), recs, 15))
         return out
 
     def song_bg(self, index):
@@ -763,7 +775,7 @@ def decode_shtxps(dec, opaque=False):
 
 def _pmp1_dance_to_anim_entry(raw_bin, cache_tag):
     """Convert PMP1 GRP2.BIN character dance Shade BIN -> pop'n 14 main anim IMAGE.DAT entry (cached)."""
-    cache_key = f'pmp1_anim_v19_{cache_tag}'
+    cache_key = f'pmp1_anim_v20_{cache_tag}'
     h = hashlib.sha1(('cb_anim_v2:' + cache_key).encode('utf-8')).hexdigest()
     cp = os.path.join(adpcm.CACHE, h + '.img')
     if os.path.exists(cp):

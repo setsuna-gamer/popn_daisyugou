@@ -32,3 +32,6 @@ BAND = {10: 2, 11: 2,                  # Miracle Moon (beatmania)
         28: 6}                         # Pink Rose (KEYBOARDMANIA)
 SONGS = list(range(54))
 assert len(IMG) == 54 and sorted(IMG) == SONGS
+
+# 同じジャンル名（またはノーツ数）の別の曲があるが、重複ではない曲（REPORT 4.56）
+NOT_DUP = {30}                                         # フレンチポップ / une fille dans la pluie

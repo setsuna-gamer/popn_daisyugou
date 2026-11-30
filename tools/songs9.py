@@ -37,7 +37,7 @@ ORIGIN.update({106: 2,               # ANIME HERO R はばたけ!
                107: 1,               # ANIME HERO The theme of GAMBLER Z
                108: 1,               # TECHNO POP Electronic or Treat!
                109: 4})              # DISCO GIRLS
-ORIGIN[47] = 'cs'                    # HARD COUNTRY JET WORLD (GuitarFreaks 2ndMIX)
+ORIGIN[47] = 8                    # HARD COUNTRY JET WORLD (GuitarFreaks 2ndMIX)
 
 BAND = {39: 7, 40: 7, 70: 7,         # SOFT ROCK from IIDX, ROCK GUITAR ABSOLUTE, TRANCE Colors (IIDX)
         47: 5, 72: 5, 73: 5}         # JET WORLD, PUNK そっと。, JET COASTER (GuitarFreaks / drummania)
@@ -47,3 +47,6 @@ TITLE = {81: '25時ノ悪戯'}            # the record says ダミー
 ORIGIN[110] = 5                        # LESSON (POP-STEP-UP): pop'n 9 added a HYPER chart; the newest version wins
 SONGS = list(range(111))
 assert set(ORIGIN) == set(SONGS)
+
+# 同じジャンル名（またはノーツ数）の別の曲があるが、重複ではない曲（REPORT 4.56）
+NOT_DUP = {1}                                          # 俺ポップ / 垂直OK!（11 のパーカッシヴとノーツ数が同じ）

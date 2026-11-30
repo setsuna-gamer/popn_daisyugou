@@ -33,8 +33,37 @@ SLOTS = [
 ]
 
 
+# 曲中の映像のようなキャラ（PMP2 のマジカル★４・ポップンドリーム、REPORT 4.59）: 通常（neu）が約 2 分の映像で、判定の
+# アクション（gre / goo / mis / fev）は 1 枚の空の絵。判定では動きを変えず、映像を流し続ける
+MOVIE = '*movie'
+MOVIE_MIN = 3600                                       # neu がこれ以上（60 コマ / 秒）なら映像とみなす
+MOVIE_DELAY = 81                                       # 映像を始めるまで待つコマ数。映像は曲の頭の 114 コマ前に始まる作り（場面の
+                                                       # 変わり目と小節の照合）だが、pop'n 14 のキャラは 195 コマ前から動き出す
+
+MOVIE_HOLD = 600                                       # 映像が終わった後、最後のコマを保つ長さ（曲の終わりから勝敗の絵まで）
+
+
+def _hold_end(acts_by_idx, k, extra, seen=None):
+    """アクション k の終わりまである層（入れ子の中も）を extra コマ延ばす。"""
+    seen = set() if seen is None else seen
+    L = acts_by_idx[k]
+    if k in seen or not L:
+        return
+    seen.add(k)
+    end = max(r[12] for r in L)
+    for i, r in enumerate(L):
+        if r[12] == end and r[1] in (1, 3):
+            L[i] = type(r)(list(r[:12]) + [end + extra] + list(r[13:]))
+            if r[1] == 3 and 0 <= r[5] < len(acts_by_idx):
+                _hold_end(acts_by_idx, r[5], extra, seen)
+
+
 def slot_actions(acts, usable):
     """枠 0..9 に使うアクション名。usable(名前) が偽のもの（小道具だけ・空）は飛ばす。使えるものがなければ None。"""
+    if max([r[12] for r in acts.get('neu', ())] or [0]) >= MOVIE_MIN:
+        end = [next((c for c in cands if c in acts), 'neu') for cands in (('los', 'win1'), ('win1',), ('win2', 'win1'))]
+        dance = 'jam2' if 'jam2' in acts else 'neu'
+        return [MOVIE, MOVIE, MOVIE, dance, dance, end[0], MOVIE, MOVIE, end[1], end[2]]
     any_ok = next((c for c in acts if usable(c)), None)
     if any_ok is None:
         return None
@@ -101,8 +130,15 @@ def build_entry_layers(trk, lim, acts, acts_by_idx, get_im, slot_names, max_page
     acts_by_idx: 番号順の層の並び（入れ子の参照先）。get_im(rec[5]): 層の画像。slot_names: 枠 0..9 のアクション名。
     収まらないときは None。"""
     index, order = {}, []                                  # 番号 -> 出力番号（枠 0..9 の後ろ）、出力順の層
+    movie = None
     for nm in slot_names:
-        order.append(acts[nm])
+        order.append([] if nm == MOVIE else acts[nm])
+    if MOVIE in slot_names:                                # 映像の本体は別に持ち、枠からは入れ子で呼ぶ
+        k = next(i for i, L in enumerate(acts_by_idx) if L is acts['neu'])
+        acts_by_idx = [list(L) for L in acts_by_idx]
+        _hold_end(acts_by_idx, k, MOVIE_HOLD)
+        movie = index[k] = len(order)
+        order.append(acts_by_idx[k])
     queue = [r[5] for L in order for r in L if r[1] == 3]
     while queue:
         k = queue.pop()
@@ -163,15 +199,38 @@ def build_entry_layers(trk, lim, acts, acts_by_idx, get_im, slot_names, max_page
         n = struct.unpack_from('<2h', trk, o)[1]
         return [struct.unpack_from('<%dh' % (n_val + 1), trk, o + 4 + i * 2 * (n_val + 1)) for i in range(n)]
 
-    thin = lambda ks: ks[:1] if all(k[1:] == ks[0][1:] for k in ks) else ks
+    def thin(ks):
+        """変化のないキー列は 1 つに。間を直線でつないでも同じになる途中のキーは省く（定義の大きさの節約）。"""
+        if all(k[1:] == ks[0][1:] for k in ks):
+            return [(0,) + tuple(ks[0][1:])]               # 時刻は関係ないので 0 に揃えて共有する
+        out_k, i = [ks[0]], 0
+        while i < len(ks) - 1:
+            j = i + 1
+            while j + 1 < len(ks):
+                a, b = ks[i], ks[j + 1]
+                ok = b[0] > a[0] and all(abs(a[v] + (b[v] - a[v]) * (k[0] - a[0]) / (b[0] - a[0]) - k[v]) <= 0.5
+                                         for k in ks[i + 1:j + 1] for v in range(1, len(a)))
+                if not ok:
+                    break
+                j += 1
+            out_k.append(ks[j])
+            i = j
+        return out_k
     ck = lambda v: max(-32768, min(32767, int(v)))
     pct = lambda v: max(0, min(100, int(v)))
     # 拡大率の端数は切り上げ（体の部品どうしの継ぎ目にすき間ができないように）
     up = lambda v, f: int(math.copysign(math.ceil(abs(v) * f - 1e-6), v)) if v else 0
     end8, end4 = struct.pack('<4h', -1, 0, 0, 0), struct.pack('<hbb', -1, 0, 0)
     acts_out = []
-    for L in order:
+    for n_o, L in enumerate(order):
         recs = []
+        if movie is not None and n_o < len(slot_names) and slot_names[n_o] == MOVIE:
+            z = put(struct.pack('<4h', 0, 0, 0, 0) + end8)
+            total = max(r[12] for r in order[movie])
+            recs = [(2, movie, 0x7fff << 16, 0, MOVIE_DELAY, 0, 0, 0, z, 0, 0, 0),     # 待つ間は最初のコマ（時間をほぼ止める）
+                    (2, movie, 0, MOVIE_DELAY, MOVIE_DELAY + total, 0, 0, 0, z, 0, 0, 0)]
+            acts_out.append((recs, MOVIE_DELAY + total))
+            continue
         for r in L:
             kind, gi, t0, t1 = r[1], r[5], r[11], r[12]
             if t1 <= t0 or kind not in (1, 3):
@@ -219,18 +278,24 @@ def build_entry_layers(trk, lim, acts, acts_by_idx, get_im, slot_names, max_page
                          k1, k2, k3, k4))
         acts_out.append((recs, max([r[12] for r in L] or [1])))
     out += bytes(-len(out) % 16)
+    # ゲームはアクション k の長さを「ポインタ k + 1 の直前の記録」から読む（0x13b7a0 / 0x13b210）ので、ポインタの順に続けて並べる。
+    # 同じ内容の 2 つ目以降は共有せず、1 つ目を入れ子で呼ぶ記録 1 つにする（REPORT 4.59）
+    ident = put(struct.pack('<4h', 0, 0, 0, 0) + end8)
+    out += bytes(-len(out) % 16)
     ptrs, done = [], {}
-    for recs, total in acts_out:
+    for k, (recs, total) in enumerate(acts_out):
         key = (tuple(recs), total)
-        if key not in done:
-            done[key] = len(out)
-            for rc in recs:
-                out += struct.pack('<QqIHHIHHIIII', *rc)
-            out += struct.pack('<QqIHHIHHIIII', 0xffff, -1, 0, 0, total, 0, 0, 0, 0, 0, 0, 0)
-        ptrs.append(done[key])
-    while len(ptrs) < 12:
-        ptrs.append(ptrs[0])
+        ptrs.append(len(out))
+        if key in done and len(recs) > 1:
+            recs = [(2, done[key], 0, 0, total, 0, 0, 0, ident, 0, 0, 0)]
+        else:
+            done.setdefault(key, k)
+        for rc in recs:
+            out += struct.pack('<QqIHHIHHIIII', *rc)
+        out += struct.pack('<QqIHHIHHIIII', 0xffff, -1, 0, 0, total, 0, 0, 0, 0, 0, 0, 0)
     off_a = len(out)
+    while len(ptrs) < 12:
+        ptrs.append(off_a)
     out += struct.pack('<QqIHHIHHIIII', 0xfffe, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
     pa = len(out)
     struct.pack_into('<HHIII', out, 0, 0, n_pages, len(ptrs), 0x10, pa)

@@ -25,6 +25,7 @@ SD1_TAB, SD2_TAB, IMG_TAB, BGM_TAB = 0xa1eb0, 0xa2790, 0x9f750, 0xa2370
 SONG_TAB, SONG_SIZE, INFO_VA = 0xaf2c8, 0x24, 0x1b41b4
 CHAR_TAB, CHAR7, FALLBACK_ICON7 = 0xa8630, 0x98, 0x0004005c
 SPRITE_OFF = {0x18: 0x0c, 0x40: 0x1c}
+CS_VOL = 101                                           # キー音の音量の欄が 0 の曲に使う値（AC 曲の中央値）
 va2o = lambda va: va - 0x100000 + 0x80
 
 
@@ -116,7 +117,7 @@ class P7(P8):
         chart = it[1][0]
         modes = it[:5]
         played = [m for m in modes if m[1]]
-        vol = played[0][2]
+        vol = played[0][2] or CS_VOL                    # CS 曲（79〜96）は欄が 0
         bid0 = it[0][6] or it[1][6]
         sd1, sd2 = self.iso.find('/SOUND/SD_01.DAT'), self.iso.find('/SOUND/SD_02.DAT')
         t1, t2 = _table(e, SD1_TAB), _table(e, SD2_TAB)

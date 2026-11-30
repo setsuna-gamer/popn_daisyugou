@@ -191,7 +191,9 @@ class P8(P10):
         e = self.elf
         self.rec = rec = SONG_TAB + index * SONG_SIZE
         info = [struct.unpack_from('<IHHHHHHIII', e, va2o(INFO_VA) + index * 0xfc + s * 0x1c) for s in range(9)]
-        chart, vol = info[1][0], info[1][2]
+        chart = info[1][0]
+        # 音量: HYPER のない曲（パワーフォーク４など）は H の欄が空（0）なので、譜面のある欄から取る
+        vol = info[1][2] or max(m[2] for m in info[:5])
         bid0 = info[0][8] if info[0][3] > 0 else info[1][8]
         sd1, sd2 = self.iso.find('/SOUND/SD_01.DAT'), self.iso.find('/SOUND/SD_02.DAT')
         t1, t2 = _table(e, SD1_TAB), _table(e, SD2_TAB)
@@ -231,7 +233,7 @@ class P8(P10):
         self.preview = mix_preview(*self.sd_files[:3])      # BGM + key sounds
         w = struct.unpack_from('<4I', e, rec)
         self.genre = GF.full(self.cstr(w[1]).decode('cp932')).encode('cp932')
-        self.title = self.cstr(w[3])
+        self.title = {65: b'A LOVE WE NEVER KNEW'}.get(index) or self.cstr(w[3])   # 65（ハウス）: 曲名の文字列の誤り（バナーが正しい）
         self.comment = CM.comment(CM.C8[index]).encode('cp932')    # drawn under the banner (comments_old)
         lv = [info[k][3] for k in (0, 1, 2, 3, 4, 8)]
         self.levels = bytes(min(x, 0x7f) for x in lv)

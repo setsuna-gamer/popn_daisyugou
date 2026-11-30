@@ -80,3 +80,6 @@ BAND = {45: 2,                         # beatmania
         57: 6,                         # KEYBOARDMANIA
         69: 3, 70: 3, 71: 3, 72: 3, 73: 3, 75: 3, 76: 3}   # pop'n stage
 SONGS = sorted(_LIST)
+
+# 同じジャンル名（またはノーツ数）の別の曲があるが、重複ではない曲（REPORT 4.56）
+NOT_DUP = {17, 89}                                     # ラウンジポップ / Dimanche、ロンド / 纏舞曲

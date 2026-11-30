@@ -452,7 +452,7 @@ def build_anim_entry(frames, actions, max_pages=2, cache_key=None):
              order: 0=WAIT, 1=GREAT, 2=FEVER, 3=GOOD, 4=BAD, 5=DANCE, 6=WIN, 7=LOSE, 8=WIN2, 9=LOSE2
     """
     if cache_key:
-        h = hashlib.sha1(('cb_anim_v3:' + cache_key).encode('utf-8')).hexdigest()
+        h = hashlib.sha1(('cb_anim_v4:' + cache_key).encode('utf-8')).hexdigest()
         p = os.path.join(adpcm.CACHE, h + '.img')
         if os.path.exists(p):
             return open(p, 'rb').read()
@@ -530,9 +530,9 @@ def build_anim_entry(frames, actions, max_pages=2, cache_key=None):
 
     # Pad pointer table to 12 entries (matching native pop'n 14 main sheets) and append the
     # native 48-byte empty overlay sentinel (0xfffe, -1, 0, ...) at off_a with off_b = 0.
-    while len(ptrs) < 12:
-        ptrs.append(ptrs[0])
     off_a = len(out)
+    while len(ptrs) < 12:                              # 最後のアクションの長さは次のポインタの直前から読まれる（REPORT 4.59）
+        ptrs.append(off_a)
     out += struct.pack('<QqIHHIHHIIII', 0xfffe, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
     pa = len(out)
@@ -689,7 +689,35 @@ def nameplate_cell(name_str, official_im=None, size=(104, 40)):
     return cell
 
 
-def attach_sprites(entry, images):
+def _fit_old_box(sdef):
+    """枠いっぱいの絵（128×234 = 7〜9 の枠の高さ）を 14 の枠（高さ 256）に合わせる。拡大率の記録がなく、位置が動かない記録だけ。
+    下端はそのまま（枠の下端）で、縦だけ 110% にする（ミラクル★４の勝ち・負け、ポエット 4 の FEVER 勝ち。REPORT 4.59）。"""
+    _, _, n_ptr, _, pa = struct.unpack_from('<HHIII', sdef, 0)
+    tail = bytes(sdef[-16:])
+    body, n = bytearray(sdef), 0                           # ポインタ表の最後は末尾 16 バイトに掛かることがあるので残す
+    body += bytes(-len(body) % 8)
+    new = bytearray()
+    for p in sorted(set(struct.unpack_from('<%dI' % n_ptr, sdef, pa))):
+        while p + 48 <= len(body):
+            kind, spr = struct.unpack_from('<Qq', body, p)
+            if kind >= 0xfffe:
+                break
+            ax, ay, k1, k2 = struct.unpack_from('<hhII', body, p + 0x1c)
+            if kind == 0 and k1 and not k2 and struct.unpack_from('<2H', body, 0x10 + 8 * spr + 4) == (128, 234):
+                ks, o = [], k1
+                while struct.unpack_from('<h', body, o)[0] != -1:
+                    ks.append(struct.unpack_from('<3h', body, o + 2)[:2]); o += 8
+                if len(set(ks)) == 1 and ks[0][1] - ay + 234 >= 254:
+                    y = 256 - int(round((234 - ay) * 1.1))
+                    for at, v in ((p + 0x20, (ks[0][0], y)), (p + 0x24, (100, 110))):
+                        struct.pack_into('<I', body, at, len(body) + len(new))
+                        new += struct.pack('<4h', 0, v[0], v[1], 0) + struct.pack('<4h', -1, 0, 0, 0)
+                    n += 1
+            p += 48
+    return (body + new + tail, n) if n else (sdef, 0)
+
+
+def attach_sprites(entry, images, old_box=False):
     """Add RGBA images to a character sheet on one new 512x512 texture page.
     Returns (new entry bytes, sprite numbers, 1:1 with `images`).
 
@@ -701,6 +729,8 @@ def attach_sprites(entry, images):
     the new page goes after the last subfile and the header is set to the resulting page total."""
     packed_subs = raw_subs(entry)
     sdef = bytearray(dec(packed_subs[0], 4)[0])
+    if old_box:
+        sdef, _ = _fit_old_box(sdef)
     n_pages = len(packed_subs) - 1
     assert struct.unpack_from('<H', sdef, 2)[0] <= n_pages, 'sheet header counts missing pages'
     packed = _pack_shelves([(im.width + 2, im.height + 2) for im in images], max_pages=1)

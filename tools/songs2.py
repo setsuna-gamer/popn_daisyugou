@@ -119,3 +119,6 @@ TILE = {i: v[5] for i, v in _SONGS.items()}
 BAND = {32: 2}                         # RAVE / e-motion (beatmania)
 SAME_AS_NEWER = set()
 SONGS = sorted(set(_SONGS) - SAME_AS_NEWER)
+
+# 同じジャンル名（またはノーツ数）の別の曲があるが、重複ではない曲（REPORT 4.56）
+NOT_DUP = {26}                                         # レゲエ / Baby, I'm yours

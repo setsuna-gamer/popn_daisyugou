@@ -1,22 +1,26 @@
-"""ハイスピードの値（×1.0〜×10.0、0.1 刻み）の絵。オプション画面（シート 8）とプレイ画面（シート 642 / 634）。
+"""ハイスピードの値（×1.0〜×10.0、0.1 刻み）の絵。オプション画面（シート 69 / 70 / 8）とプレイ画面（シート 642 / 634）。
 
 純正の絵は 0.5 刻み（1.5〜6.0）しかない。ゲームには常に ×2.5 を選ばせておき、その絵のテクスチャ（ページの控え。ゲームが
 毎フレーム GS へ送る）を実行時に実際の値の絵へ書き換える。純正のスプライトとして描かれるので、決定後もフェードや
 表示の順番が純正と同じになる。
 字形は純正の絵から取り出す。9 は 6 の 180 度回転、8 と 7 は純正にないので作る。
 """
+import struct
 import numpy as np
 from PIL import Image
 from tex import Page, swizzle8
 
 STEP = 2                                               # 選ばせておく純正の段（0 = 1.5、1 = 2.0、2 = 2.5）
 V_MIN, V_MAX = 10, 100                                 # 値 x 10
-OPT_SHEET, OPT_FIRST = 8, 126                          # ×1.0, 1.5, 2.0, ... 6.0 の順
+OPT_SHEET, OPT_FIRST = 8, 126                          # ×1.0, 1.5, 2.0, ... 6.0 の順（字形の元。曲決定後の画面では使われない）
+# ×2.5 の絵: 69 = 曲決定後の画面（1 人用、0x14b99c）、70 = 同（2 人用、0x14b980）、8 = 選曲画面側
+# 69 / 70 は 2.0, 3.0, 4.0, 5.0, 6.0, 1.5, 2.5, ... の順
+OPT = ((69, 77 + 6), (70, 34 + 6), (OPT_SHEET, OPT_FIRST + STEP + 1))
 HUD = ((642, 57), (634, 97))                           # ×2.0, 1.5, 3.0, 2.5, 4.0, 3.5, 5.0, 4.5, 6.0, 5.5 の順
 HUD_ORDER = (20, 15, 30, 25, 40, 35, 50, 45, 60, 55)
 
-HUD7 = ('999999999', '999999999', '97...7999', '1...3999.', '...19995.', '...79991.', '...9998..', '...9998..',
-        '...9998..')
+HUD7 = ('99999999', '99999999', '97..3999', '1...8996', '...3999.', '...8996.', '..3999..', '..8999..',
+        '..8999..')
 OPT7 = ('##########', '##########', '##########', '###..#####', '###..#####', '##...####.', '....#####.',
         '....####..', '...#####..', '...#####..', '..#####...', '..#####...', '..#####...', '..#####...',
         '..#####...', '..#####...', '..#####...')
@@ -66,9 +70,9 @@ def _dilate(mask, r2):
     return out
 
 
-def _compose(glyphs, dot, shape, x_lead, w_lead, x_dot, x_tail, w_tail, v, clip_x):
-    """値 v の数字の部分の濃さ（shape の大きさ）。clip_x より左は使わない。"""
-    h, w = shape
+def _compose(glyphs, dot, shape, x_lead, w_lead, x_dot, x_tail, w_tail, v, clip_x, right=0):
+    """値 v の数字の部分の濃さ（shape の大きさ）。clip_x より左と、右端の right 列（黒い縁の分）は使わない。"""
+    h, w = shape[0], shape[1] - right
     if v >= 100:                                       # 10.0: 横に並べてから縮めて枠に収める
         parts, gap = [glyphs[1], glyphs[0], dot, glyphs[0]], 2
         wide = np.zeros((h, sum(p.shape[1] for p in parts) + gap * 3))
@@ -76,12 +80,12 @@ def _compose(glyphs, dot, shape, x_lead, w_lead, x_dot, x_tail, w_tail, v, clip_
         for p in parts:
             wide[:, x:x + p.shape[1]] = np.maximum(wide[:, x:x + p.shape[1]], p)
             x += p.shape[1] + gap
-        room = x_tail + w_tail - x_lead + 1
+        room = min(x_tail + w_tail, w) - x_lead + 1
         if wide.shape[1] > room:
             im = Image.fromarray((wide * 255).astype(np.uint8)).resize((room, h), Image.LANCZOS)
             wide = np.asarray(im) / 255.0
         out = np.zeros(shape)
-        x0 = x_tail + w_tail - wide.shape[1]
+        x0 = min(x_tail + w_tail, w) - wide.shape[1]
         out[:, x0:x0 + wide.shape[1]] = wide
         return out
     out = np.zeros(shape)
@@ -116,7 +120,6 @@ def _indices(page, target, keep):
 
 def _offsets(page, x, y, w, h):
     """ページの控えの中での各ピクセルの位置（スウィズル後）。"""
-    import struct
     idx = np.zeros((page.h, page.w), dtype=np.int64)
     idx[y:y + h, x:x + w] = np.arange(1, w * h + 1).reshape(h, w)
     flat = [0] * (w * h)
@@ -129,7 +132,7 @@ def _offsets(page, x, y, w, h):
     return struct.pack('<%dI' % (w * h), *flat)
 
 
-def _option(subs, sdef):
+def _option_glyphs(subs, sdef):
     cov = {}
     for i in range(11):
         page, _, x, y, w, h = _page_rect(subs, sdef, OPT_FIRST + i)
@@ -156,7 +159,12 @@ def _option(subs, sdef):
         g = np.zeros((cross.shape[0], 10))
         g[rows[0] + (rows[-1] + 1 - rows[0] - 17) // 2:][:17] = _bitmap(bm)
         glyph[d] = g
-    page, pno, x, y, w, h = _page_rect(subs, sdef, OPT_FIRST + STEP + 1)
+    return cross, glyph, _trim(dot)
+
+
+def _option(subs, sdef, sheet, k, font):
+    cross, glyph, dot = font
+    page, pno, x, y, w, h = _page_rect(subs, sdef, k)
     native = _rgba(page, x, y, w, h)
     clear = page.px[(y + 0) * page.w + x]               # 左上の角（透明）
     for j in range(h):
@@ -165,7 +173,7 @@ def _option(subs, sdef):
                 clear = page.px[(y + j) * page.w + x + i]
     images = []
     for v in range(V_MIN, V_MAX + 1):
-        c = np.maximum(cross, _compose(glyph, _trim(dot), (h, w), 13, 12, 25, 28, 13, v, 12))
+        c = np.maximum(cross, _compose(glyph, dot, (h, w), 13, 12, 25, 28, 13, v, 12))
         border = _dilate(c > 0.3, 10)
         out = np.zeros((h, w, 4))
         out[..., 3] = 128
@@ -174,7 +182,7 @@ def _option(subs, sdef):
         keep = np.full((h, w), -1)
         keep[~border] = clear
         images.append(_indices(page, out, keep).tobytes())
-    return OPT_SHEET, pno, _offsets(page, x, y, w, h), images, native
+    return sheet, pno, _offsets(page, x, y, w, h), images, native
 
 
 def _hud(subs, sdef, sheet, first, font=None, x_lead=24):
@@ -182,7 +190,7 @@ def _hud(subs, sdef, sheet, first, font=None, x_lead=24):
     cov = {}
     for k, v in enumerate(HUD_ORDER):
         page, _, x, y, w, h = _page_rect(subs, sdef, first + k)
-        cov[v] = _coverage(_rgba(page, x, y, w, h))
+        cov[v] = np.clip(_coverage(_rgba(page, x, y, w, h)) * 245 / 224, 0, 1)    # 水色の b は 224 まで（暗くならないように）
     h, w = cov[25].shape
 
     def cut(v, x0, x1, y0=0, y1=10):
@@ -201,7 +209,7 @@ def _hud(subs, sdef, sheet, first, font=None, x_lead=24):
     g8 = glyph[9].copy()
     g8[5:] = glyph[6][5:]
     glyph[8] = g8
-    g7 = np.zeros((h, 9))
+    g7 = np.zeros((h, 8))
     g7[1:10] = _bitmap(HUD7)
     glyph[7] = g7
     dot = np.zeros((h, 4))
@@ -218,7 +226,8 @@ def _hud(subs, sdef, sheet, first, font=None, x_lead=24):
     plain = int(vals[cnt.argmax()])                    # いちばん多い背景の色
     images = []
     for v in range(V_MIN, V_MAX + 1):
-        c = _compose(glyph, dot, (h, w), x_lead, 9, 32 if x_lead == 24 else 33, 37, 9, v, x_lead - 1)
+        # 純正の右の数字は x 37〜44。右端の 1 列は縁に残す（残さないと 7 などの右が切れて見える）
+        c = _compose(glyph, dot, (h, w), x_lead, 9, x_lead + 8 if x_lead == 24 else 33, 37, 8, v, x_lead - 1, 1)
         border = _dilate(c > 0.3, 5)
         out = np.zeros((h, w, 4))
         out[..., 3] = 128
@@ -236,13 +245,17 @@ def _hud(subs, sdef, sheet, first, font=None, x_lead=24):
 
 
 def build(raw, read_entry, SpriteDef, new_entries=None):
-    """[(シート, ページ（1 から）, 位置の表（u32 x n）, [値ごとの絵（n バイト）], 元の絵)]。0 番目がオプション画面。"""
+    """[(シート, ページ（1 から）, 位置の表（u32 x n）, [値ごとの絵（n バイト）], 元の絵, シートの印)]。先頭の len(OPT) 個が
+    オプション画面。シートの印 = (ページ数, 定義の +4, 定義の +0xc): 読み込まれているシートかどうかの照合に使う。"""
     def sheet(n):
         subs = (new_entries or {}).get(n) or read_entry(raw(n))
         return subs, SpriteDef(subs[0])
-    out = [_option(*sheet(OPT_SHEET))]
+    def sig(n):
+        return struct.unpack_from('<2xHHxxxxxxI', sheet(n)[0][0], 0)
+    gl = _option_glyphs(*sheet(OPT_SHEET))
+    out = [_option(*sheet(n), n, k, gl) + (sig(n),) for n, k in OPT]
     font = None
     for n, first in HUD:
         lab, font = _hud(*sheet(n), n, first, font, 24 if font is None else 25)
-        out.append(lab)
+        out.append(lab + (sig(n),))
     return out
