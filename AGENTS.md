@@ -1,6 +1,6 @@
 # AGENTS.md — pop'n music 家庭用 全曲統合（pop'n 14 ベース）引き継ぎ書
 
-最終更新: 2026-12-01（4.65）
+最終更新: 2026-12-01（4.66）
 
 このファイルは、後から作業するエージェント向けの手引きです。技術的な詳細（各作品のデータ形式、アドレス、解析の経緯）は [REPORT.md](REPORT.md) にあります。まずこのファイル、次に REPORT.md の該当節を読んでください。
 
@@ -119,13 +119,16 @@ python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso buil
 | comments_old.py | 8・7・BH の曲コメント |
 | modmenu.py | ハイスピード 0.1 刻み、自動ハイスピード、mod メニュー（2+4+6）、キャラセレクト緑ボタンバージョン切替、FAST/SLOW、判定調整 4ms 等（REPORT 4.26） |
 | songs11.py / songs12.py / songs13.py | 11〜13 の曲振り分け |
+| fonts.py | フォントの選択（候補のうち最初に見つかったもの） |
+| build_release.py | 配布用の Windows exe と zip（PyInstaller、`build/release/`、REPORT 4.66） |
 | fontext.py | 曲コメントの、純正にない字（第 2 水準の漢字）を足す（REPORT 4.55） |
 | ps1anim.py | PS1 pop'n 6 のキャラアニメ（AE 形式、`POPDATA #7..#67`）を pop'n 14 本体シートへ変換（REPORT 4.34） |
 | ps1old.py | PS1 pop'n 1〜4 の画像バンク（Konami LZ・タイル／セル）・アクション表・曲→キャラ番号・ネームプレート。pop'n 1〜4 の曲の担当キャラを元データから決めて本物のアニメにする（REPORT 4.35 / 4.36） |
 
 ## 6. 現在の状況（2026-11-27 時点）
 
-- **最新の HostFS ビルド（2026-12-01）**: `build/popn14_hostfs_anim25/`（REPORT 4.65 まで。全 968 曲。PCSX2 で起動・プレイ開始・キャラセレクト（上の文字表示なし）を確認。新しいバナー取得の結果は画面では未確認。ISO 版は未作成）。
+- **リリース 261201.1**: GitHub の setsuna-gamer/popn_daisyugou（公開）。配布物は `tools/build_release.py` の zip だけ（ISO・ゲームデータは公開しない）。exe の全作品ビルドの ISO は `build/popn14_mod_261201.1.iso`（6,622,074 セクタ、PCSX2 で起動〜プレイ開始を確認）。
+- **最新の HostFS ビルド（2026-12-01）**: `build/popn14_hostfs_anim25/`（REPORT 4.66 まで。全 968 曲。PCSX2 で起動・プレイ開始・キャラセレクト（上の文字表示なし）を確認。新しいバナー取得の結果は画面では未確認。ISO 版は未作成）。
 - **1 つ前の HostFS ビルド（2026-12-01）**: `build/popn14_hostfs_anim24/`（REPORT 4.60 まで。全 968 曲。PCSX2 で確認済み: たまゆらの切り取り、リザルトのクイックリトライ（フリー・チャレンジ）、マジカル★４・ポップンドリームの映像。ISO 版は未作成）。
 - **最新の ISO ビルド（2026-11-30）**: `build/popn14_mod_anim14.iso` と `build/popn14_hostfs_anim14/`（REPORT 4.51〜4.53 の修正入り）。HostFS 版を PCSX2 で確認済み: ハイスピードの表示と変更（1.0〜10.0）・デフォルトキャラ・黄ボタンのジャンプ・キャラセレクトの初期位置と並び。未確認: キー音の修正 21 曲の耳での確認、2 人用のハイスピード表示（シート 70）、対戦の 1P / 2P キャラの控え、ISO 版の起動。
 - **1 つ前のビルド（2026-11-29）**: `build/popn14_mod_anim13.iso`（`6561429 sectors`、`build_anim_entry … shrunk` は 0 件）— REPORT 4.38〜4.49 の修正入り（4.48 = キャラセレクトの初出・並び・黄ボタン・顔アイコン、4.49 = ハイスピード表示）。PSP キャラはポップンドリーム（PMP2 85）だけ定義が大きすぎて従来のコマ方式。実機確認待ち: リザルト裏のオートセーブ、PMP/PMP2 キャラの表示、SUDDEN+ の SELECT、LIFT の対象、リザルトの FAST/SLOW（右下・リザルトのみ）。

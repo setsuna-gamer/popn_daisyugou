@@ -46,7 +46,7 @@ PS2 版 pop'n music 14 FEVER!（SLPM-66742）をベースに、ほかの家庭�
 ## 必要なもの
 
 - **Windows**（DLC の復号に Windows の暗号 API を使います。フォントのパスも Windows 用です）
-- **Python 3**（開発環境は 3.14）と NumPy・Pillow・SciPy・PyAV
+- **Python 3**（開発環境は 3.14）と NumPy・Pillow・SciPy・PyAV。[Windows 用パッケージ](#windows-用パッケージ)を使う場合は不要です。
 - **フォント**: `C:\Windows\Fonts` にある日本語・欧文フォント。[代替フォント](#フォント)も使えます。
 - 128MB RAM モードに設定した **PCSX2**（PS2 実機には対応していません）
 - **空き容量**: 全作品入りの ISO で約 13.5GB（HostFS 用フォルダは約 11GB）と、キャッシュの分
@@ -58,15 +58,15 @@ python -m pip install numpy pillow scipy av
 
 ### フォント
 
-次のフォントがない場合は、表の定数を別のフォントのパスに変更してください。ジャンル名用以外のフォントがないと、ビルドは止まります。
+既定のフォント、代替フォントの順に、最初に見つかったものを使います。ほかのフォントを使うときは、表の定数をそのパスに変更してください（ソースコードから使う場合だけ。Windows 用パッケージでは変更できません）。
 
 | 用途 | 既定のフォント | 変更する定数 | 代替フォントの例 |
 |---|---|---|---|
-| 曲名・アーティスト名 | `HGSoeiKakugothicUB_X0213(04).ttc` | [tools/genrefont.py](tools/genrefont.py) の `FONT` | `YuGothB.ttc`、`meiryob.ttc`、`BIZ-UDGothicB.ttc` |
+| 曲名・アーティスト名 | `HGSoeiKakugothicUB_X0213(04).ttc` | [tools/genrefont.py](tools/genrefont.py) の `FONT` | `YuGothB.ttc`、`meiryob.ttc`、`BIZ-UDGothicB.ttc`、`msgothic.ttc` |
 | ジャンル名 | `NotoSansJP-VF.ttf` | 同じファイルの `NOTO` | `YuGothB.ttc`、`BIZ-UDGothicB.ttc`。ファイルがなければ `FONT` を使います。 |
 | mod メニュー | `BIZ-UDGothicB.ttc` | [tools/modmenu.py](tools/modmenu.py) の `FONT` | `YuGothB.ttc`、`meiryob.ttc`、`msgothic.ttc` |
 | FAST/SLOW | `ariblk.ttf` | 同じファイルの `FS_FONT` | `arialbd.ttf` |
-| 曲コメントの、ゲームにない漢字 | `BIZ-UDGothicB.ttc` | [tools/fontext.py](tools/fontext.py) の `FONT` | `YuGothB.ttc`、`meiryob.ttc`。ファイルがなければ `FALLBACK`（`NotoSansJP-VF.ttf`）を使います。 |
+| 曲コメントの、ゲームにない漢字 | `BIZ-UDGothicB.ttc` | [tools/fontext.py](tools/fontext.py) の `FONT` | `YuGothB.ttc`、`meiryob.ttc`、`NotoSansJP-VF.ttf` |
 | キャラクターセレクトの「CS」「TV / ANIME」ロゴ | `georgiab.ttf` | [tools/categories.py](tools/categories.py) の `cs_emblem()` 内のパス | `timesbd.ttf` |
 
 たとえば曲名に游ゴシックを使う場合は、[tools/genrefont.py](tools/genrefont.py) を次のように変更します。
@@ -78,9 +78,15 @@ FONT = r'C:\Windows\Fonts\YuGothB.ttc'
 - 例に挙げたフォントは、日本語版 Windows に付属しています。ほかの言語版では、Windows のオプション機能で**日本語補助フォント**を追加するか、[Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP) や [BIZ UDGothic](https://fonts.google.com/specimen/BIZ+UDGothic) などの無料フォントを入れてください。
 - `.ttf`・`.otf`・`.ttc` を、どの場所からでも指定できます。FAST/SLOW 用と CS・TV / ANIME ロゴ用以外は、日本語の文字が入っているフォントにしてください。入っていない文字は四角で表示されます。
 - 文字の大きさや位置は、フォントによって少し変わります。変更後はビルドし直してください。
-- `modmenu.py` の `HS_FONT` は、現在使われていません。ネームプレートとカテゴリバッジのフォントは、使えるものが自動で選ばれます。
+- ネームプレートとカテゴリバッジのフォントは、使えるものが自動で選ばれます。
 
 ## ビルド
+
+### Windows 用パッケージ
+
+[リリースページ](https://github.com/setsuna-gamer/popn_daisyugou/releases)の zip は、Python なしで動きます。展開したフォルダで PowerShell を開き、以下のコマンドの `python -u tools/proto_stage3.py` を `.\popn_daisyugou.exe` に置き換えて実行してください。exe と同じ場所の `build`・`assets`・`categoryimage` フォルダを使います。ゲームのデータ・バナー画像・復号鍵は含まれていません。
+
+### ソースコードから
 
 リポジトリのルートで実行します。まず出力先フォルダを作ります。
 

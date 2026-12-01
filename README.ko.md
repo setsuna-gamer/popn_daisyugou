@@ -46,7 +46,7 @@ PS2판 pop'n music 14 FEVER!(SLPM-66742)를 바탕으로 다른 가정용 pop'n 
 ## 필요한 것
 
 - **Windows**(DLC 복호화에 Windows 암호화 API를 사용하며, 글꼴 경로도 Windows 기준입니다)
-- **Python 3**(개발 환경은 3.14)과 NumPy, Pillow, SciPy, PyAV
+- **Python 3**(개발 환경은 3.14)과 NumPy, Pillow, SciPy, PyAV. [Windows용 패키지](#windows용-패키지)를 사용하면 필요 없습니다.
 - **글꼴**: `C:\Windows\Fonts`에 있는 일본어 및 영문 글꼴. [대체 글꼴](#글꼴)도 사용할 수 있습니다.
 - 128MB RAM 모드로 설정한 **PCSX2**(PS2 실기는 지원하지 않습니다)
 - **디스크 여유 공간**: 전체 빌드 ISO 약 13.5GB(HostFS용 폴더는 약 11GB)와 캐시 공간
@@ -58,15 +58,15 @@ python -m pip install numpy pillow scipy av
 
 ### 글꼴
 
-아래 글꼴이 없으면 표에 있는 상수를 다른 글꼴의 경로로 바꾸세요. 대체 수단이 적혀 있지 않은 글꼴이 없으면 빌드가 중단됩니다.
+기본 글꼴, 대체 글꼴 순으로 처음 찾은 것을 사용합니다. 다른 글꼴을 쓰려면 표에 있는 상수를 그 경로로 바꾸세요(소스 코드에서 실행할 때만. Windows용 패키지에서는 바꿀 수 없습니다).
 
 | 용도 | 기본 글꼴 | 변경할 상수 | 대체 글꼴 예 |
 |---|---|---|---|
-| 곡명, 아티스트명 | `HGSoeiKakugothicUB_X0213(04).ttc` | [tools/genrefont.py](tools/genrefont.py)의 `FONT` | `YuGothB.ttc`, `meiryob.ttc`, `BIZ-UDGothicB.ttc` |
+| 곡명, 아티스트명 | `HGSoeiKakugothicUB_X0213(04).ttc` | [tools/genrefont.py](tools/genrefont.py)의 `FONT` | `YuGothB.ttc`, `meiryob.ttc`, `BIZ-UDGothicB.ttc`, `msgothic.ttc` |
 | 장르명 | `NotoSansJP-VF.ttf` | 같은 파일의 `NOTO` | `YuGothB.ttc`, `BIZ-UDGothicB.ttc`. 파일이 없으면 `FONT`를 사용합니다. |
 | mod 메뉴 | `BIZ-UDGothicB.ttc` | [tools/modmenu.py](tools/modmenu.py)의 `FONT` | `YuGothB.ttc`, `meiryob.ttc`, `msgothic.ttc` |
 | FAST/SLOW | `ariblk.ttf` | 같은 파일의 `FS_FONT` | `arialbd.ttf` |
-| 곡 코멘트 중 게임에 없는 한자 | `BIZ-UDGothicB.ttc` | [tools/fontext.py](tools/fontext.py)의 `FONT` | `YuGothB.ttc`, `meiryob.ttc`. 파일이 없으면 `FALLBACK`(`NotoSansJP-VF.ttf`)을 사용합니다. |
+| 곡 코멘트 중 게임에 없는 한자 | `BIZ-UDGothicB.ttc` | [tools/fontext.py](tools/fontext.py)의 `FONT` | `YuGothB.ttc`, `meiryob.ttc`, `NotoSansJP-VF.ttf` |
 | 캐릭터 선택의 'CS', 'TV / ANIME' 로고 | `georgiab.ttf` | [tools/categories.py](tools/categories.py)의 `cs_emblem()` 안의 경로 | `timesbd.ttf` |
 
 예를 들어 곡명에 Yu Gothic을 사용하려면 [tools/genrefont.py](tools/genrefont.py)를 다음과 같이 바꿉니다.
@@ -78,9 +78,15 @@ FONT = r'C:\Windows\Fonts\YuGothB.ttc'
 - 예로 든 글꼴은 일본어판 Windows에 포함되어 있습니다. 다른 언어판에서는 Windows의 선택적 기능에서 **일본어 추가 글꼴**을 설치하거나, [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP), [BIZ UDGothic](https://fonts.google.com/specimen/BIZ+UDGothic) 같은 무료 글꼴을 설치하세요.
 - `.ttf`, `.otf`, `.ttc` 파일을 어느 위치에서든 지정할 수 있습니다. FAST/SLOW용과 CS, TV / ANIME 로고용을 제외하고는 일본어 문자가 포함된 글꼴이어야 합니다. 없는 문자는 네모로 표시됩니다.
 - 글자 크기와 위치는 글꼴에 따라 조금 달라집니다. 글꼴을 바꾼 뒤에는 다시 빌드하세요.
-- `modmenu.py`의 `HS_FONT`는 현재 사용되지 않습니다. 네임플레이트와 카테고리 배지의 글꼴은 사용 가능한 것이 자동으로 선택됩니다.
+- 네임플레이트와 카테고리 배지의 글꼴은 사용 가능한 것이 자동으로 선택됩니다.
 
 ## 빌드
+
+### Windows용 패키지
+
+[릴리스 페이지](https://github.com/setsuna-gamer/popn_daisyugou/releases)의 zip은 Python 없이 실행됩니다. 압축을 푼 폴더에서 PowerShell을 열고, 아래 명령의 `python -u tools/proto_stage3.py`를 `.\popn_daisyugou.exe`로 바꿔 실행하세요. exe와 같은 위치의 `build`, `assets`, `categoryimage` 폴더를 사용합니다. 게임 데이터, 배너 이미지, 복호화 키는 들어 있지 않습니다.
+
+### 소스 코드에서
 
 저장소 루트에서 실행합니다. 먼저 출력 폴더를 만듭니다.
 

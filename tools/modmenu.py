@@ -29,6 +29,7 @@ import struct
 from mips import Asm, j_word, jal_word
 import hslabel as HL
 import songsprites as SS
+from fonts import pick
 
 CFG_SIZE = 0x20
 C_MAGIC, C_MODE, C_HS1, C_COOL, C_SCORE, C_BEAM, C_LANE, C_HS2, C_TARGET, C_GREAT, C_GOOD, C_SUDDEN, C_LIFT, C_ROOF, C_FS, C_RETRY, C_FREE_COOL = \
@@ -163,9 +164,8 @@ PROG_PATCHES = (
 
 FB_PARITY = 1                           # FRAME FBP = 0x38 when (frame counter & 1) == FB_PARITY, else 0
 
-FONT = 'C:/Windows/Fonts/BIZ-UDGothicB.ttc'
-HS_FONT = 'C:/Windows/Fonts/HGSoeiKakupoptai_X0213(04).ttc'
-FS_FONT = 'C:/Windows/Fonts/ariblk.ttf'
+FONT = pick('BIZ-UDGothicB.ttc', 'YuGothB.ttc', 'meiryob.ttc', 'msgothic.ttc')
+FS_FONT = pick('ariblk.ttf', 'arialbd.ttf')
 WHITE, YELLOW, CYAN, RED, GRAY, NAVY, BLACK = 0x80ffffff, 0x8000ffff, 0x80ffff00, 0x802020ff, 0x80a0a0a0, 0x80501c10, 0x80000000
 
 # menu items: label, kind, value (cfg offset or 'adj'), min, max, small step, big step, enum names

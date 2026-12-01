@@ -12,11 +12,12 @@ import os
 import unicodedata
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+from fonts import pick
 
 W, H = 104, 26                                     # list name sprite size
 MAXW = 96                                          # native pop'n 14 max ink width before squeezing
 NOTO = r'C:\Windows\Fonts\NotoSansJP-VF.ttf'
-FONT = r'C:\Windows\Fonts\HGSoeiKakugothicUB_X0213(04).ttc'
+FONT = pick('HGSoeiKakugothicUB_X0213(04).ttc', 'YuGothB.ttc', 'meiryob.ttc', 'BIZ-UDGothicB.ttc', 'msgothic.ttc')
 SUPERSAMPLE = 4
 GENRE_WEIGHT = 880
 GENRE_SIZE = 14.5

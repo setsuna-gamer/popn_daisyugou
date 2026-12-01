@@ -170,7 +170,7 @@ def build_kind(raw, read_entry, SpriteDef, new_entries, add_entry, free_slots, s
         for im in ims:
             strip.paste(im.convert('RGB'), (xx, 0)); xx += im.width
     q = strip.quantize(ncolors, method=Image.Quantize.MEDIANCUT)
-    qpal = q.getpalette()[:3 * ncolors]
+    qpal = (q.getpalette() + [0] * (3 * ncolors))[:3 * ncolors]      # 曲が少ないと色数が ncolors に満たない
     rawpal = bytearray(page.raw_pal)
     for k, slot in enumerate(slots):
         c = tuple(qpal[3 * k:3 * k + 3]) + (0x80,)

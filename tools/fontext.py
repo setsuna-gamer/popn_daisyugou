@@ -6,14 +6,14 @@
 """
 import struct
 from PIL import Image, ImageDraw, ImageFont
+from fonts import pick
 from tex import Page
 
 SHEET = 1
 GROUP_VA, EXTRA_VA = 0x227ff0, 0x21aa50                # JIS の表（u32 x 256）、追加の列（u16 x 240）
 EXTRA_REFS = (0x135b54, 0x135b5c)                      # 追加の列の番地を作る lui / addiu
 EXTRA_N, EXTRA_MAX = 240, 48                           # 列の長さ、使えるマス（y = 320 から下はカテゴリの絵）
-FONT = r'C:\Windows\Fonts\BIZ-UDGothicB.ttc'
-FALLBACK = r'C:\Windows\Fonts\NotoSansJP-VF.ttf'
+FONT = pick('BIZ-UDGothicB.ttc', 'YuGothB.ttc', 'meiryob.ttc', 'NotoSansJP-VF.ttf')
 
 
 def jis(ch):
@@ -34,10 +34,7 @@ def jis(ch):
 
 
 def _glyph(ch):
-    try:
-        f = ImageFont.truetype(FONT, 16)
-    except OSError:
-        f = ImageFont.truetype(FALLBACK, 16)
+    f = ImageFont.truetype(FONT, 16)
     im = Image.new('L', (16, 16), 0)
     x0, y0, x1, y1 = f.getbbox(ch)
     ImageDraw.Draw(im).text(((16 - (x1 - x0)) // 2 - x0, (16 - (y1 - y0)) // 2 - y0), ch, fill=255, font=f)

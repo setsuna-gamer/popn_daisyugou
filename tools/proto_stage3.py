@@ -2054,4 +2054,7 @@ def main():
 
 
 if __name__ == '__main__':
+    for _s in (sys.stdout, sys.stderr):                    # リダイレクト先の文字コードにない字で止まらないように
+        if hasattr(_s, 'reconfigure'):
+            _s.reconfigure(errors='replace', line_buffering=True)
     main()

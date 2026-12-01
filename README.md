@@ -46,7 +46,7 @@ Only pop'n music 14 is required. Everything else is optional.
 ## Requirements
 
 - **Windows** (DLC decryption uses the Windows cryptography API; font paths are also Windows-specific)
-- **Python 3** (developed on 3.14) with NumPy, Pillow, SciPy and PyAV
+- **Python 3** (developed on 3.14) with NumPy, Pillow, SciPy and PyAV. Not needed if you use the [Windows package](#windows-package).
 - **Fonts**: Japanese and Latin fonts in `C:\Windows\Fonts`. [Alternative fonts](#fonts) can be used.
 - **PCSX2** with the 128 MB RAM mode (real PS2 hardware is not supported)
 - **Disk space**: about 13.5 GB for a full ISO (about 11 GB for a HostFS folder), plus the cache
@@ -58,15 +58,15 @@ python -m pip install numpy pillow scipy av
 
 ### Fonts
 
-If a font below is missing, set the listed constant to the path of another font. The build stops if any font without a listed fallback is missing.
+The first font found is used: the default, then the alternatives in the order listed. To use another font, change the listed constant to its path (from the source code only, not in the Windows package).
 
 | Used for | Default font | Constant | Suggested alternatives |
 |---|---|---|---|
-| Song titles and artists | `HGSoeiKakugothicUB_X0213(04).ttc` | `FONT` in [tools/genrefont.py](tools/genrefont.py) | `YuGothB.ttc`, `meiryob.ttc`, `BIZ-UDGothicB.ttc` |
+| Song titles and artists | `HGSoeiKakugothicUB_X0213(04).ttc` | `FONT` in [tools/genrefont.py](tools/genrefont.py) | `YuGothB.ttc`, `meiryob.ttc`, `BIZ-UDGothicB.ttc`, `msgothic.ttc` |
 | Genre names | `NotoSansJP-VF.ttf` | `NOTO` in the same file | `YuGothB.ttc`, `BIZ-UDGothicB.ttc`. If the file does not exist, `FONT` is used. |
 | Mod menu | `BIZ-UDGothicB.ttc` | `FONT` in [tools/modmenu.py](tools/modmenu.py) | `YuGothB.ttc`, `meiryob.ttc`, `msgothic.ttc` |
 | FAST/SLOW | `ariblk.ttf` | `FS_FONT` in the same file | `arialbd.ttf` |
-| Kanji in song comments that the game lacks | `BIZ-UDGothicB.ttc` | `FONT` in [tools/fontext.py](tools/fontext.py) | `YuGothB.ttc`, `meiryob.ttc`. If it is missing, `FALLBACK` (`NotoSansJP-VF.ttf`) is used. |
+| Kanji in song comments that the game lacks | `BIZ-UDGothicB.ttc` | `FONT` in [tools/fontext.py](tools/fontext.py) | `YuGothB.ttc`, `meiryob.ttc`, `NotoSansJP-VF.ttf` |
 | "CS" and "TV / ANIME" logos on character select | `georgiab.ttf` | Path in `cs_emblem()` in [tools/categories.py](tools/categories.py) | `timesbd.ttf` |
 
 For example, to use Yu Gothic for song titles, change [tools/genrefont.py](tools/genrefont.py) as follows:
@@ -78,9 +78,15 @@ FONT = r'C:\Windows\Fonts\YuGothB.ttc'
 - The suggested fonts come with Japanese Windows. On other language editions, add **Japanese Supplemental Fonts** in Windows optional features, or install a free font such as [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP) or [BIZ UDGothic](https://fonts.google.com/specimen/BIZ+UDGothic).
 - You can point to a `.ttf`, `.otf` or `.ttc` file anywhere. Except for FAST/SLOW and the CS and TV / ANIME logos, it must contain Japanese characters, or they will appear as boxes.
 - Text size and position vary slightly with the font. Rebuild after changing fonts.
-- `HS_FONT` in `modmenu.py` is currently unused. Nameplates and category badges pick an available font automatically.
+- Nameplates and category badges pick an available font automatically.
 
 ## Building
+
+### Windows package
+
+The zip on the [releases page](https://github.com/setsuna-gamer/popn_daisyugou/releases) runs without Python. Extract it, open PowerShell in the extracted folder, and write `.\popn_daisyugou.exe` instead of `python -u tools/proto_stage3.py` in the commands below. The `build`, `assets` and `categoryimage` folders next to the exe are used. It contains no game data, banner images or decryption keys.
+
+### From source
 
 Run from the repository root. First create the output folder:
 

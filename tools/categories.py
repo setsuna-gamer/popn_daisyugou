@@ -158,7 +158,8 @@ def _fetch_logo_icon(key, size=(130, 118)):
 def cs_emblem(text='CS', color=(0, 150, 230, 255)):
     """キャラセレクトの作品表示の「CS」「TV」（純正の数字と同じ、太い書体・縁取り）。"""
     from PIL import ImageDraw, ImageFilter, ImageFont
-    f = ImageFont.truetype('C:/Windows/Fonts/georgiab.ttf', 168)
+    from fonts import pick
+    f = ImageFont.truetype(pick('georgiab.ttf', 'timesbd.ttf', 'arialbd.ttf'), 168)
     m = Image.new('L', (420, 240), 0)
     d = ImageDraw.Draw(m)
     d.text((40, 10), text, font=f, fill=255, stroke_width=6, stroke_fill=255)
