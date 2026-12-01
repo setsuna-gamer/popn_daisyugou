@@ -55,7 +55,8 @@ S_YPREV, S_YCAND, S_YFINE, S_YFRAME = 0x8c, 0x8d, 0x8e, 0xa4   # 選曲の黄ボ
 S_COVER = 0xa0                          # u32: LIFT のカバーを描画リストに入れたフレーム
 S_SELPREV = 0x85                        # u8: 前のフレームで SELECT を押していたか
 S_FS_CNT = 0x86                         # u16 FAST 回数, u16 SLOW 回数（曲ごと。選曲画面とクイックリトライで 0）
-S_RR_HOLD, S_RR = 0xa8, 0xa9              # u8 リザルトのクイックリトライ: 同時押しを続けたフレーム数、決まったら 1
+S_RR_HOLD, S_RR = 0xa8, 0xa9              # u8 リザルトのクイックリトライ: 同時押しを続けたフレーム数（閉じている間はその経過）、状態（2 = タイルを閉じている、1 = 閉じ終えた）
+S_RR_OK = 0xaa                          # u8 リザルトのクイックリトライ: 戻れる場所から呼ばれたリザルトの間 1
 S_AS_BUSY = 0x8a                        # u8 オートセーブ: 0 = なし、1 = 準備 / 後始末、2 = 保存中（カードの状態を進める）
 FSR_BOX = (300, 414, 496, 438)           # リザルト画面の右下（黄色の枠の内側）の黒い帯と、その中の文字の位置
 FSR_FAST_X, FSR_SLOW_X, FSR_Y = 308, 404, 418
@@ -64,6 +65,8 @@ RESULT_LO, RESULT_HI = 0x14f000, 0x15a000
 # リザルトのクイックリトライ（REPORT 4.60）: リザルトの場面（1 人用）のハンドラの範囲、場面の終わりの印、成績の画面の繰り返し
 RR_LO, RR_HI, RR_DONE, RR_FRAMES = 0x14fbc0, 0x152ec4, -0x7914, 15
 RR_LOOP, RR_STEP, RR_EXIT = 0x14bd3c, 0x152ed0, 0x14be00
+RR_TICK_HOOK, SCENE_GRAB, WIPE, WIPE_FRAMES = 0x142e48, 0x13c790, 0x1291c0, 30     # 場面のハンドラの直後（画面を控える所）、タイルの開閉 (0 = 閉じる, 経過, 6)
+GRAB_REQ, GRAB_DONE, FRAME_WAIT = 0x13c7d0, 0x13c760, 0x1430b0                    # 画面を控える (1)、控え終えたか、1 フレーム待つ
 RESULT_RUN, OPT_ENTER, OPT_ENTER_ORIG = 0x14bcc0, 0x146a28, 0x13bac0
 PLAYINFO, PLAYINFO_SIZE, MEMCPY = 0x1a533c0, 0x678, 0x124620      # 曲・段・成績などの構造体
 # リザルトを呼ぶ所 -> (状態の変数, 値), 続きの番地。オプション画面の前に戻す。'free' は +8 に s0 / s1 を書き戻す
@@ -570,6 +573,8 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         L('fr_fsr')
         # リザルトのクイックリトライ: （白・緑・赤）のどれかと（黄・青）のどれかを同時に押し続けたら、リザルトを終えてオプションへ
         a.op('lbu', 't0', C_RETRY, 's0'); a.op('beq', 't0', 'zero', 'fr_rr_end'); a.nop()
+        a.op('lbu', 't0', S_RR, 's1'); a.op('bne', 't0', 'zero', 'fr_ret'); a.nop()      # 閉じている間は何も重ねない
+        a.op('lbu', 't0', S_RR_OK, 's1'); a.op('beq', 't0', 'zero', 'fr_rr_no'); a.nop()
         a.op('lw', 't1', GP_HANDLER, 'gp'); a.li('t2', RR_LO); a.op('subu', 't1', 't1', 't2')
         a.li('t2', RR_HI - RR_LO); a.op('sltu', 't1', 't1', 't2'); a.op('beq', 't1', 'zero', 'fr_rr_no'); a.nop()
         a.op('lw', 't1', GP_FADE, 'gp'); a.op('lw', 't2', GP_FADE_TO, 'gp')
@@ -579,8 +584,7 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('andi', 't1', 't0', B_EVEN_POPN); a.op('beq', 't1', 'zero', 'fr_rr_no'); a.nop()
         a.op('lbu', 't0', S_RR_HOLD, 's1'); a.op('addiu', 't0', 't0', 1); a.op('sb', 't0', S_RR_HOLD, 's1')
         a.op('slti', 't1', 't0', RR_FRAMES); a.op('bne', 't1', 'zero', 'fr_rr_end'); a.nop()
-        a.op('addiu', 't0', 'zero', 1); a.op('sb', 't0', S_RR, 's1'); a.op('sb', 'zero', S_RR_HOLD, 's1')
-        a.op('sw', 't0', RR_DONE, 'gp')
+        a.op('addiu', 't0', 'zero', 2); a.op('sb', 't0', S_RR, 's1'); a.op('sb', 'zero', S_RR_HOLD, 's1')
         a.op('beq', 'zero', 'zero', 'fr_rr_end'); a.nop()
         L('fr_rr_no')
         a.op('sb', 'zero', S_RR_HOLD, 's1')
@@ -1566,11 +1570,42 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.li('a0', rr_bak); a.li('a1', PLAYINFO); a.op('jal', MEMCPY); a.op('addiu', 'a2', 'zero', PLAYINFO_SIZE)
         a.op('ld', 'ra', 0, 'sp'); a.op('j', OPT_ENTER_ORIG); a.op('addiu', 'sp', 'sp', 16)
         L('rr_loop')                                       # リザルトの画面の繰り返し: 決まったら残りを飛ばす
+        a.op('addiu', 'sp', 'sp', -16); a.op('sd', 'ra', 0, 'sp')
         a.op('lui', 't0', _hi(st + S_RR)); a.op('lbu', 't0', _lo(st + S_RR), 't0')
-        a.op('bne', 't0', 'zero', 'rr_skip'); a.nop()
-        a.op('j', RR_STEP); a.nop()
+        a.op('bne', 't0', 'zero', 'rr_wait'); a.nop()
+        a.op('jal', RR_STEP); a.nop()
+        a.op('lui', 't0', _hi(st + S_RR)); a.op('lbu', 't0', _lo(st + S_RR), 't0')
+        a.op('bne', 't0', 'zero', 'rr_wait'); a.nop()
+        a.op('ld', 'ra', 0, 'sp'); a.op('jr', 'ra'); a.op('addiu', 'sp', 'sp', 16)
+        L('rr_wait')                                       # 純正の場面が先に終わったら、タイルが閉じるまで待つ
+        a.op('lui', 't0', _hi(st + S_RR)); a.op('lbu', 't0', _lo(st + S_RR), 't0')
+        a.op('addiu', 't1', 'zero', 1); a.op('beq', 't0', 't1', 'rr_skip'); a.nop()
+        a.op('jal', FRAME_WAIT); a.nop()
+        a.op('beq', 'zero', 'zero', 'rr_wait'); a.nop()
         L('rr_skip')
+        a.op('addiu', 'sp', 'sp', 16)
         a.op('j', RR_EXIT); a.op('addu', 's0', 'zero', 'zero')
+        L('rr_tick')                                       # 毎フレーム、場面を描いた後: 純正と同じ「LET'S FEVER」のタイルを閉じる
+        a.op('addiu', 'sp', 'sp', -16); a.op('sd', 'ra', 0, 'sp')
+        a.op('lui', 't0', _hi(st + S_RR)); a.op('lbu', 't0', _lo(st + S_RR), 't0')
+        a.op('addiu', 't1', 'zero', 2); a.op('bne', 't0', 't1', 'rr_tick_end'); a.nop()
+        a.op('lui', 't0', _hi(st + S_RR_HOLD)); a.op('lbu', 'a1', _lo(st + S_RR_HOLD), 't0')
+        a.op('addiu', 'a1', 'a1', 1); a.op('sb', 'a1', _lo(st + S_RR_HOLD), 't0')
+        a.op('addu', 'a0', 'zero', 'zero'); a.op('jal', WIPE); a.op('addiu', 'a2', 'zero', 6)
+        a.op('lui', 't0', _hi(st + S_RR_HOLD)); a.op('lbu', 't0', _lo(st + S_RR_HOLD), 't0')
+        a.op('addiu', 't1', 'zero', WIPE_FRAMES); a.op('sltu', 't2', 't0', 't1')
+        a.op('bne', 't2', 'zero', 'rr_tick_end'); a.nop()
+        a.op('bne', 't0', 't1', 'rr_tick_chk'); a.nop()
+        a.op('jal', GRAB_REQ); a.op('addiu', 'a0', 'zero', 1)      # 閉じた画面を控える（次の場面が開くまで表示される）
+        a.op('beq', 'zero', 'zero', 'rr_tick_end'); a.nop()
+        L('rr_tick_chk')
+        a.op('jal', GRAB_DONE); a.nop()
+        a.op('beq', 'v0', 'zero', 'rr_tick_end'); a.nop()
+        a.op('lui', 't0', _hi(st + S_RR)); a.op('addiu', 't1', 'zero', 1); a.op('sb', 't1', _lo(st + S_RR), 't0')
+        a.op('lui', 't0', _hi(st + S_RR_HOLD)); a.op('sb', 'zero', _lo(st + S_RR_HOLD), 't0')
+        a.op('addiu', 't1', 'zero', 2); a.op('sw', 't1', RR_DONE, 'gp')
+        L('rr_tick_end')
+        a.op('ld', 'ra', 0, 'sp'); a.op('j', SCENE_GRAB); a.op('addiu', 'sp', 'sp', 16)
         L('rr_restore')                                    # オプションに入ったときの状態へ（選んだオプションは残す）
         a.op('addiu', 'sp', 'sp', -32); a.op('sd', 'ra', 0, 'sp')
         a.li('t0', PLAYINFO)
@@ -1586,7 +1621,9 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             L('rr_call%d' % k_)
             a.op('addiu', 'sp', 'sp', -16); a.op('sd', 'ra', 0, 'sp')
             a.op('lui', 't0', _hi(st + S_RR)); a.op('sb', 'zero', _lo(st + S_RR), 't0')
+            a.op('lui', 't0', _hi(st + S_RR_OK)); a.op('addiu', 't1', 'zero', 1); a.op('sb', 't1', _lo(st + S_RR_OK), 't0')
             a.op('jal', RESULT_RUN); a.nop()
+            a.op('lui', 't0', _hi(st + S_RR_OK)); a.op('sb', 'zero', _lo(st + S_RR_OK), 't0')
             a.op('lui', 't0', _hi(st + S_RR)); a.op('lbu', 't0', _lo(st + S_RR), 't0')
             a.op('bne', 't0', 'zero', 'rr_go%d' % k_); a.op('ld', 'ra', 0, 'sp')
             a.op('jr', 'ra'); a.op('addiu', 'sp', 'sp', 16)
@@ -1836,6 +1873,7 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
     _put(elf, fo, RETRY_HOOK + 4, 0, 0x7bb00000)
     struct.pack_into('<6I', ext.b, as_par, 0, A('as_thread'), as_stk, AS_STACK, 0, 10)
     _put(elf, fo, OPT_ENTER, jal_word(A('rr_enter')), jal_word(OPT_ENTER_ORIG))
+    _put(elf, fo, RR_TICK_HOOK, jal_word(A('rr_tick')), jal_word(SCENE_GRAB))
     _put(elf, fo, RR_LOOP, jal_word(A('rr_loop')), jal_word(RR_STEP))
     for k_, (site, _, _) in enumerate(RR_SITES):
         _put(elf, fo, site, jal_word(A('rr_call%d' % k_)), jal_word(RESULT_RUN))
