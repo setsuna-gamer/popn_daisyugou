@@ -7,6 +7,8 @@ Python tools that take pop'n music 14 FEVER! (PS2, SLPM-66742) as a base and add
 > [!IMPORTANT]
 > **Use at your own risk. No support is provided, so please do not send inquiries about problems.** This unofficial fan project has no connection whatsoever with Konami or Sony Interactive Entertainment. No game ISOs, executables, audio or images are included; you need images dumped from games you own. Read the [Disclaimer](#disclaimer) before use.
 
+> **Tested only in the PCSX2 emulator. Real PS2 hardware is not recommended or supported.** Builds need 128 MB of RAM by default, but a retail PS2 has 32 MB and its RAM cannot be expanded. See [Known limitations](#known-limitations).
+
 ## Features
 
 - **968 songs** with every supported source (full build of 2026-12-01)
@@ -46,7 +48,7 @@ Only pop'n music 14 is required. Everything else is optional.
 - **Windows** (DLC decryption uses the Windows cryptography API; font paths are also Windows-specific)
 - **Python 3** (developed on 3.14) with NumPy, Pillow, SciPy and PyAV
 - **Fonts**: Japanese and Latin fonts in `C:\Windows\Fonts`. [Alternative fonts](#fonts) can be used.
-- **PCSX2** with the 128 MB RAM mode
+- **PCSX2** with the 128 MB RAM mode (real PS2 hardware is not supported)
 - **Disk space**: about 13.5 GB for a full ISO (about 11 GB for a HostFS folder), plus the cache
 - **Internet access** for banners and category logos that are not available locally
 
@@ -230,7 +232,7 @@ Press pop'n buttons **2+4+6** together on music select. The menu is in Japanese 
 
 ## Known limitations
 
-- PCSX2 is the only tested target. Real hardware is not supported.
+- It has been tested only in PCSX2. Real hardware is not recommended or supported: default builds need PCSX2's 128 MB RAM mode, while a retail PS2 has 32 MB that cannot be expanded. `--ram32` builds fit in 32 MB, but leave no room for games older than pop'n 10 and have not been tested on real hardware. HostFS output is for PCSX2 as well.
 - Some recent changes still await in-game checks; see [AGENTS.md](AGENTS.md).
 - The saved default character depends on the set of characters. After a build that adds or removes any, select it again.
 - A few songs have some missing key sounds.
