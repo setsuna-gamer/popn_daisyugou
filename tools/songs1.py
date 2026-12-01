@@ -17,12 +17,12 @@ _SONGS = {
     1:  ('ラップ',         'YOUNG DREAM',               'LITTLE FINGERS',     1,    'ノリのいいヒップホップ・ラップナンバー！'),
     2:  ('ラテン',         'El Pais del sol',           'Senorita Rica',      1,    '太陽の国から届いた情熱のラテンサウンド！'),
     3:  ('Ｊ－テクノ',     'Quick Master',              'act deft',           1,    'スピード感あふれるスタイリッシュなJ-テクノ！'),
-    4:  ('ファンタジー',   'monolith',                  'Haya-P & Maru',      1,    '幻想的な世界に誘うファンタジーサウンド。'),
+    4:  ('ファンタジー',   'monde des songe',           'Bikke',              1,    '幻想的な世界に誘うファンタジーサウンド。'),
     5:  ('テクノポップ',   'Electronic Fill',           'Windslope',          1,    'キュートでポップなピコピコ系テクノポップ！'),
     6:  ('ダンス',         'Hi-Tekno',                  'Hi-Tekno',           1,    'フロアを揺らす王道ダンスミュージック！'),
     7:  ('レゲエ',         "BABY, I'M YOURS",           'LISA-T',             1,    '心地よい裏打ちリズムの本格レゲエナンバー。'),
     8:  ('アニメヒーロー', 'The theme of GAMBLER Z',    'naruyan',            1,    '熱い魂が燃え上がるロボットアニメ風テーマ曲！'),
-    9:  ('ディスコクイーン', 'What I want',             'THE RITCHIE SISTERS', 1,   'ゴージャス＆ソウルフルなディスコナンバー！'),
+    9:  ('ディスコクイーン', 'What I want',             'THE RICHIE SISTERS', 1,    'ゴージャス＆ソウルフルなディスコナンバー！'),
     10: ('スパイ',         'SPICY PIECE',               'ORIGINAL SOUND TRACKS', 1, 'スリリングなスパイ映画風インストゥルメンタル。'),
     11: ('ディスコキング', "FUNKY TOWN '75",            'JV & THE SEXY MACHINE GUN', 1, 'ファンキーに決めろ！70年代風ディスコキング！'),
     12: ('ボーナストラック', 'すれちがう二人',          'apresmidi',          1,    '切なくも温かいメロディのボーナストラック。'),
@@ -31,7 +31,7 @@ _SONGS = {
     17: ('テクノ’８０',   'WATER MELON WOMAN',         'NAKATEK',            'cs', '80年代テイストあふれるレトロなテクノポップ！'),
     18: ('フュージョン',   'CROSSOVER 12',              '319',                'cs', 'テクニカルで爽快なフュージョンナンバー！'),
     19: ('クラシック',     'Chaos Age',                 'J-KANE',             'cs', 'クラシック名曲を大胆メドレーアレンジ！'),
-    20: ('アフリカ',       'Con te sabi 2119',          'Haya-P & Maru',      'cs', '大地を感じるトライバルなアフリカンビート！'),
+    20: ('アフリカ',       'Con te sabi 2119',          'Hamba un Aa',        'cs', '大地を感じるトライバルなアフリカンビート！'),
 }
 
 # 5-button record indices in the 0x67bd4 table

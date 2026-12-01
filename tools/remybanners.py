@@ -2,12 +2,13 @@
 
 Modes (controlled via set_mode() or proto_stage3.py CLI flags):
   - 'auto' (default): use local assets/banners* if present; otherwise fetch from RemyWiki
-                      (cached in build/cache/remy_banners/) and fall back to in-game data.
-  - 'remy'          : always prefer RemyWiki (cached in build/cache/remy_banners/), ignoring
+                      (cached in build/cache/remy_banners_v2/) and fall back to in-game data.
+  - 'remy'          : always prefer RemyWiki (cached in build/cache/remy_banners_v2/), ignoring
                       local assets/banners*, and fall back to in-game data if not found.
   - 'official'      : skip local assets/banners* and RemyWiki; always use the official
                       in-game banner / genre logo from the source ISO.
 """
+import difflib
 import io
 import json
 import os
@@ -18,7 +19,7 @@ import urllib.request
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-CACHE_DIR = os.path.join(ROOT, 'build', 'cache', 'remy_banners')
+CACHE_DIR = os.path.join(ROOT, 'build', 'cache', 'remy_banners_v2')   # v2: only the song's own page (older caches had other songs' banners)
 
 # 'auto' | 'remy' | 'official'
 MODE = 'auto'
@@ -60,67 +61,131 @@ def _norm_text(s):
     return s
 
 
+def _key(s):
+    """Comparison key: letters and digits only (width, case, accents, punctuation and symbols are ignored)."""
+    s = re.sub(r"''+|<[^>]*>", '', _norm_text(s))
+    s = unicodedata.normalize('NFD', s.casefold())
+    # dakuten / handakuten are kept (they tell kana apart), other accents are dropped
+    s = ''.join(c for c in s if not unicodedata.combining(c) or c in '゙゚')
+    return ''.join(c for c in unicodedata.normalize('NFC', s) if c.isalnum())
+
+
+_IMG_RE = re.compile(r'\[\[(?:Image|File):([^|\]]+)\|?([^\n]*)', re.I)
+_GENRE_RE = re.compile(r'^[^:\n]*\bGenres?\b[^:\n]*:\s*(.+)$', re.I | re.M)
+_HEAD_RE = re.compile(r'^(=+)\s*(.+?)\s*\1\s*$', re.M)
+
+
+# list names written differently from RemyWiki's genre (both sides are folded by _genre_key)
+_GENRE_ALIAS = {'チテイタンケン': '地底探検', 'タイヨウ': '太陽にほえろ'}
+_GENRE_FOLD = (('ヴァ', 'バ'), ('ヴィ', 'ビ'), ('ヴェ', 'ベ'), ('ヴォ', 'ボ'), ('ヴ', 'ブ'), ('ー', ''),
+               ('リミックス', 'remix'), ('ポップ', 'pop'))
+_SMALL_KANA = str.maketrans('ァィゥェォッャュョ', 'アイウエオツヤユヨ')
+
+
+def _genre_key(s):
+    """_key of a genre, with the usual spelling differences of katakana folded (ヴィ / ビ, クィーン / クイーン)."""
+    s = _key(s)
+    s = _key(_GENRE_ALIAS.get(s, s))
+    for a, b in _GENRE_FOLD:
+        s = s.replace(a, b)
+    return s.translate(_SMALL_KANA)
+
+
+def _genre_like(want, have):
+    """One genre name inside the other (ガンダム / 機動戦士ガンダム); remixes and live versions are other songs."""
+    return any(min(len(want), len(h)) >= 3 and (want in h or h in want)
+               and all((k in want) == (k in h) for k in ('remix', 'live', 'ライブ', 'long', 'ロング')) for h in have)
+
+
+def _genre_keys(text):
+    """Keys of every genre name in a page part: 'SUPER POP (スーパーポップ)' -> {superpop, スーパーポップ}."""
+    keys = set()
+    for m in _GENRE_RE.finditer(text):
+        line = _norm_text(re.sub(r'<br.*', '', m.group(1)))
+        line = re.sub(r'\[[A-Z0-9]+\]', '', line)
+        keys.update(_genre_key(p) for p in [line] + re.split(r'[()/,;]', line))
+    return keys - {''}
+
+
+def _page_titles(name, text):
+    """Keys of a song page's title: the page name and its top heading."""
+    keys = {_key(name), _key(re.sub(r'\s*\([^)]*\)$', '', name))}
+    keys.update(_key(m.group(2)) for m in _HEAD_RE.finditer(text) if len(m.group(1)) == 1)
+    return keys - {''}
+
+
+def _title_match(want, have):
+    """Same key, or nearly the same (a few characters spelled differently)."""
+    if not want:
+        return False
+    return want in have or any(
+        min(len(want), len(h)) >= 4 and difflib.SequenceMatcher(None, want, h).ratio() >= 0.8 for h in have)
+
+
+def _page_banners(text, genre):
+    """Banner file names of a song page: of the part (=== version ===) that names the genre, else of the page."""
+    cuts = [0] + [m.start() for m in _HEAD_RE.finditer(text)] + [len(text)]
+    parts = [text[a:b] for a, b in zip(cuts, cuts[1:])]
+    own = [p for p in parts if genre and genre in _genre_keys(p)]
+    for group in (own, parts):
+        names = []
+        for m in _IMG_RE.finditer('\n'.join(group)):
+            cap = _norm_text(m.group(2)).lower()
+            if "pop'n" in cap and 'banner' in cap and m.group(1).strip() not in names:
+                names.append(m.group(1).strip())
+        if names:
+            return names
+    return []
+
+
 def _find_remy_banner_url(ver, title, genre):
-    """Resolve a song's pop'n music banner URL on RemyWiki via MediaWiki API."""
-    t = _norm_text(title)
-    g = _norm_text(genre)
+    """URL of a song's pop'n music banner on RemyWiki, or None if it has none there.
+
+    The search also returns pages that only mention the song (its composer, another song by the same artist),
+    so a page is used only if it is the song's own page: its title and its pop'n genre must both match (the genre
+    is not checked for songs listed by their title).  Network errors are raised (the caller must not record them as a miss).
+    """
+    t, g = _norm_text(title), _norm_text(genre)
+    kt, kg = _key(t), _genre_key(g)
+    if _key(g) == kt:
+        kg = ''
     queries = []
     if t:
-        queries.append(f'"{t}" "pop\'n"')
-        queries.append(t)
+        queries += [f'"{t}" "pop\'n"', t]
     if g and g != t:
         queries.append(f'"{g}" "pop\'n"')
 
-    candidates = []
+    seen, matches, near = set(), [], []
     for q in queries:
-        try:
-            d = _api({'action': 'query', 'list': 'search', 'srsearch': q, 'srlimit': 5})
-        except Exception as e:
-            print(f'  remybanners search failed ({t}): {e}')
-            return None
-        for hit in d.get('query', {}).get('search', []):
-            pt = hit['title']
-            if pt not in candidates and not pt.startswith(('AC ', 'CS ', "Pop'n music ", 'Category:', 'File:')):
-                candidates.append(pt)
-        if len(candidates) >= 3:
+        d = _api({'action': 'query', 'list': 'search', 'srsearch': q, 'srlimit': 10})
+        names = [h['title'] for h in d.get('query', {}).get('search', [])
+                 if h['title'] not in seen
+                 and not h['title'].startswith(('AC ', 'CS ', "Pop'n music ", 'Category:', 'File:'))]
+        seen.update(names)
+        if not names:
+            continue
+        d = _api({'action': 'query', 'titles': '|'.join(names), 'prop': 'revisions', 'rvprop': 'content'})
+        for p in d.get('query', {}).get('pages', {}).values():
+            text = p['revisions'][0]['*'] if p.get('revisions') else ''
+            genres = _genre_keys(text)
+            if not _title_match(kt, _page_titles(p['title'], text)):
+                continue
+            if not kg or kg in genres:
+                matches.append(text)
+            elif _genre_like(kg, genres):
+                near.append(text)
+        if matches:
             break
-    if not candidates:
-        return None
 
-    try:
-        d = _api({
-            'action': 'query',
-            'titles': '|'.join(candidates[:3]),
-            'prop': 'images',
-            'imlimit': 50,
-        })
-    except Exception:
+    names = []
+    for text in matches or near:
+        names += [n for n in _page_banners(text, kg) if n not in names]
+    if not names:
         return None
-
-    img_titles = []
-    for p in d.get('query', {}).get('pages', {}).values():
-        for im in p.get('images', []):
-            nm = im['title']
-            low = nm.lower()
-            if low.endswith(('.png', '.jpg', '.gif')) and nm not in img_titles:
-                if not any(bad in low for bad in ('logo', 'jacket', 'ost', 'soundtrack', 'icon', 'character', 'sprite')):
-                    img_titles.append(nm)
-    if not img_titles:
-        return None
-
-    try:
-        d2 = _api({
-            'action': 'query',
-            'titles': '|'.join(img_titles[:30]),
-            'prop': 'imageinfo',
-            'iiprop': 'url|size',
-        })
-    except Exception:
-        return None
-
-    want_remix = any(k in t.lower() or k in g.lower() for k in ('remix', 'リミックス', 'live', 'ライブ', 'long', 'ロング'))
+    d = _api({'action': 'query', 'titles': '|'.join('File:' + n for n in names[:30]),
+              'prop': 'imageinfo', 'iiprop': 'url|size'})
     best = None
-    for p in d2.get('query', {}).get('pages', {}).values():
+    for p in d.get('query', {}).get('pages', {}).values():
         iis = p.get('imageinfo')
         if not iis:
             continue
@@ -128,18 +193,15 @@ def _find_remy_banner_url(ver, title, genre):
         w, h = ii['width'], ii['height']
         if not (200 <= w <= 300 and 45 <= h <= 75):
             continue
-        nm = p['title']
-        low = nm.lower()
+        low = p['title'].lower()
         score = abs(w - 244) + abs(h - 58)
         # Prefer exact version prefix when known (e.g. "File:5 ..." or "File:CS5 ...")
         if re.match(rf'^file:(cs)?{ver}\b', low):
             score -= 20
         if 'upper' in low or ' old' in low:
             score += 25
-        if not want_remix and any(k in low for k in ('remix', ' live', ' long')):
-            score += 15
         if best is None or score < best[0]:
-            best = (score, ii['url'], nm)
+            best = (score, ii['url'])
     return best[1] if best else None
 
 
@@ -169,7 +231,12 @@ def get_banner(ver, index, title, genre, local_path=None):
         return None
 
     # 3) Fetch from RemyWiki API
-    url = _find_remy_banner_url(ver, title, genre)
+    try:
+        url = _find_remy_banner_url(ver, title, genre)
+    except Exception as e:                             # network trouble: not a miss, try again in the next build
+        print(f'  remybanners search failed [v{ver} #{index}]: {e}')
+        _MEM_CACHE[key] = None
+        return None
     if not url:
         try:
             open(cache_miss, 'wb').close()

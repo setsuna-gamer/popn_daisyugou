@@ -1206,7 +1206,7 @@ def main():
     ap.add_argument('--official-banners', action='store_true',
                     help='use official in-game banners/genre logos from the source ISOs (skip assets/banners* and RemyWiki)')
     ap.add_argument('--remy-banners', action='store_true',
-                    help='fetch banners from RemyWiki (cached in build/cache/remy_banners/), ignoring local assets/banners*')
+                    help='fetch banners from RemyWiki (cached in build/cache/remy_banners_v2/), ignoring local assets/banners*')
     ap.add_argument('--hostfs', action='store_true',
                     help='write a PCSX2 HostFS folder (patched ELF + loose data files) to the output path instead of an ISO')
     a = ap.parse_args()
