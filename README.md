@@ -9,16 +9,16 @@ Python tools that take pop'n music 14 FEVER! (PS2, SLPM-66742) as a base and add
 
 ## Features
 
-- **968 songs** with every supported source (full build of 2026-11-30)
+- **968 songs** with every supported source (full build of 2026-12-01)
 - **Any combination of games**: duplicate songs are detected, and the version from the higher-quality source is kept
 - **Categories by game** (1-3 to 20), plus TV ANIME, CS, BEMANI and more
-- **Characters and backgrounds** converted to pop'n 14's format. PS1 and PSP characters keep the animations of their original games
-- **Character select** organized by the version each costume debuted in: green filters by version, yellow switches to other costumes of the same character. Costumes that no song uses (Mary, the KING and others) are selectable too
+- **Characters and backgrounds** converted to pop'n 14's format. PS1 and PSP characters keep the animations of their original games, and three characters (from pop'n 8 and portable 2) play as movies during their songs as in the originals
+- **Character select** organized by the version each costume debuted in: green filters by version, yellow switches to other costumes of the same character. Costumes that no song uses (Mary, the KING and others) are selectable too, and costumes that differ only in their portrait are listed separately under the game that portrait is from
 - **Hi-speed in 0.1 steps** (x1.0 to x10.0), with the actual value shown during play
 - **Arcade charts** restored for songs from portable / portable 2 where available
 - **Everything unlocked** by default (EX charts, ee'MALL, hidden songs)
 - **Previews with key sounds**, mixed for games that have no preview audio
-- **In-game mod menu**: auto hi-speed, SUDDEN+, LIFT, ROOF, FAST/SLOW, quick retry, autosave after each song and more
+- **In-game mod menu**: auto hi-speed, SUDDEN+, LIFT, ROOF, FAST/SLOW, quick retry, autosave after each song and more (Japanese or English)
 - **ISO or HostFS folder**: instead of a disc image, you can output a folder that PCSX2 boots directly
 - **Separate save data**: the original pop'n 14 save folder is not touched
 
@@ -56,7 +56,7 @@ python -m pip install numpy pillow scipy av
 
 ### Fonts
 
-If a font below is missing, set the listed constant to the path of another font. The build stops if any font other than the genre name font is missing.
+If a font below is missing, set the listed constant to the path of another font. The build stops if any font without a listed fallback is missing.
 
 | Used for | Default font | Constant | Suggested alternatives |
 |---|---|---|---|
@@ -64,7 +64,8 @@ If a font below is missing, set the listed constant to the path of another font.
 | Genre names | `NotoSansJP-VF.ttf` | `NOTO` in the same file | `YuGothB.ttc`, `BIZ-UDGothicB.ttc`. If the file does not exist, `FONT` is used. |
 | Mod menu | `BIZ-UDGothicB.ttc` | `FONT` in [tools/modmenu.py](tools/modmenu.py) | `YuGothB.ttc`, `meiryob.ttc`, `msgothic.ttc` |
 | FAST/SLOW | `ariblk.ttf` | `FS_FONT` in the same file | `arialbd.ttf` |
-| "CS" logo on character select | `georgiab.ttf` | Path in `cs_emblem()` in [tools/categories.py](tools/categories.py) | `timesbd.ttf` |
+| Kanji in song comments that the game lacks | `BIZ-UDGothicB.ttc` | `FONT` in [tools/fontext.py](tools/fontext.py) | `YuGothB.ttc`, `meiryob.ttc`. If it is missing, `FALLBACK` (`NotoSansJP-VF.ttf`) is used. |
+| "CS" and "TV / ANIME" logos on character select | `georgiab.ttf` | Path in `cs_emblem()` in [tools/categories.py](tools/categories.py) | `timesbd.ttf` |
 
 For example, to use Yu Gothic for song titles, change [tools/genrefont.py](tools/genrefont.py) as follows:
 
@@ -73,8 +74,8 @@ FONT = r'C:\Windows\Fonts\YuGothB.ttc'
 ```
 
 - The suggested fonts come with Japanese Windows. On other language editions, add **Japanese Supplemental Fonts** in Windows optional features, or install a free font such as [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP) or [BIZ UDGothic](https://fonts.google.com/specimen/BIZ+UDGothic).
-- You can point to a `.ttf`, `.otf` or `.ttc` file anywhere. Except for FAST/SLOW and the CS logo, it must contain Japanese characters, or they will appear as boxes.
-- Text size and position vary slightly with the font. Rebuild the ISO after changing fonts.
+- You can point to a `.ttf`, `.otf` or `.ttc` file anywhere. Except for FAST/SLOW and the CS and TV / ANIME logos, it must contain Japanese characters, or they will appear as boxes.
+- Text size and position vary slightly with the font. Rebuild after changing fonts.
 - `HS_FONT` in `modmenu.py` is currently unused. Nameplates and category badges pick an available font automatically.
 
 ## Building
@@ -154,7 +155,7 @@ If a key is missing or malformed, or does not match the data, the build stops wi
 | `--official-banners` | Use only the banners in the source games |
 | `--remy-banners` | Fetch banners from RemyWiki, ignoring local ones |
 
-By default, banners are taken from `assets/banners*`, then the web (mainly RemyWiki), then the game itself. Run `python tools/proto_stage3.py -h` for all options, including those for testing.
+By default, banners are taken from `assets/banners*`, then the web (mainly RemyWiki), then the game itself. From RemyWiki, only a page whose song title and genre name both match is used (licensed songs listed by title are matched by title only); if there is none, the in-game image or text is used instead. Run `python tools/proto_stage3.py -h` for all options, including those for testing.
 
 ## Playing in PCSX2
 
@@ -179,11 +180,11 @@ Saves go to the `BISLPM-66742popnmx` folder on the memory card. Their size depen
    & "C:\Program Files\PCSX2\pcsx2-qt.exe" -elf "D:\popn14_hostfs\popn14.elf"
    ```
 
-PCSX2 treats this as a different game from the ISO version, so per-game settings made for the ISO do not carry over. Memory card saves go to the same folder as the ISO version. This method has not been tested in PCSX2 yet.
+PCSX2 treats this as a different game from the ISO version, so per-game settings made for the ISO do not carry over. Memory card saves go to the same folder as the ISO version. Booting, song select, play and results have been checked in PCSX2.
 
 ### Mod menu
 
-Press pop'n buttons **2+4+6** together on music select. The menu itself is in Japanese.
+Press pop'n buttons **2+4+6** together on music select. The menu is in Japanese by default and can be switched to English.
 
 | Button | Action |
 |---|---|
@@ -205,30 +206,33 @@ Press pop'n buttons **2+4+6** together on music select. The menu itself is in Ja
 | Timing adjustment | ±240 ms in 4 ms steps |
 | Score formula | pop'n 14 / current (GREAT 0.7, GOOD 0.4) |
 | COOL window | ±4 to ±48 ms in 4 ms steps |
+| 言語 / Language | 日本語 / English |
 
-- **Mod menu language**: switch between Japanese and English with "言語 / Language".
+- **Mod menu language**: change the last item, "言語 / Language".
 - **Yellow buttons on music select**: in the Level and Name lists, each tap jumps to the next (previous) level or initial letter. Holding makes the original larger jumps (5 levels / kana row); press both to switch charts.
 - **Hi-speed**: on the option screen, left/right blue changes hi-speed in 0.1 steps (x1.0 to x10.0, wrapping around). Hold to repeat. The original OFF (actually x1.2) is gone.
 - **LIFT**: notes, judgment text, combo, FAST/SLOW, bombs and key beams move together with the judgment line.
 - **FAST/SLOW**: when the display is on, the counts for the song also appear at the bottom right of the result screen.
 - **Autosave after each song**: saves behind the result screen, if the game's own autosave is also on.
-- **Quick retry**: hold one of 1/3/5/7/9 and one of 2/4/6/8, then press START during play. On the result screen, hold the same two kinds of buttons to go back to the option screen.
+- **Quick retry**: hold one of 1/3/5/7/9 and one of 2/4/6/8, then press START during play. On the result screen, hold the same two kinds of buttons to go back to the option screen (only in modes that have an option screen before the song; not in ENJOY mode).
 
 ### Character select
 
 | Button | Action |
 |---|---|
-| Green | Change the version shown (ALL, 20 to 1, CS) |
+| Green | Change the version shown (ALL, 20 to 1, CS, TV / ANIME) |
 | Left / right yellow | Switch to the previous / next version's costume or color of the same character |
 
 - The version is the game in which the costume first appeared. Costumes that debuted in songs new to the home releases are under "CS".
 - The usual Mimi and Nyami come first, followed by each game's own character select order (except for games without order data).
-- Costumes for licensed songs are separate characters, even if the name is the same.
+- The green arrows on screen show the buttons that change the version; they light up and a sound plays when pressed. Changing the version moves the cursor to that version's Mimi.
+- Costumes for licensed songs are under "TV / ANIME". They are separate characters, even if the name is the same.
 
 ## Known limitations
 
 - PCSX2 is the only tested target. Real hardware is not supported.
 - Some recent changes still await in-game checks; see [AGENTS.md](AGENTS.md).
+- The saved default character depends on the set of characters. After a build that adds or removes any, select it again.
 - A few songs have some missing key sounds.
 - pop'n 14 has no hold notes, so Disney Tunes hold notes become ordinary notes at their start position.
 
@@ -240,6 +244,7 @@ Press pop'n buttons **2+4+6** together on music select. The menu itself is in Ja
 | `tools/popn*.py`, `tools/songs*.py` | Loaders and song lists for each game |
 | [tools/modmenu.py](tools/modmenu.py) | Mod menu and gameplay patches |
 | [tools/hslabel.py](tools/hslabel.py) | Images of the hi-speed values |
+| [tools/fontext.py](tools/fontext.py) | Extra kanji for song comments |
 | [tools/charver.py](tools/charver.py) | Costume debuts and character select order |
 | `tools/charbuild.py`, `tools/ps1*.py`, `tools/psplayer.py` | Conversion of PS1 and PSP characters and backgrounds |
 | [tools/hostfs.py](tools/hostfs.py) | HostFS folder output |

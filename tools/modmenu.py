@@ -145,12 +145,6 @@ CSEL_SET_CHAR = 0x186630                               # a0 = プレイヤー、
 CSEL_COLOR = 0x185b60                                  # 色の切り替え (a0 = プレイヤー, a1 = +1 右黄 / -1 左黄)
 CSEL_FIND_SITES = (0x186108, 0x186124)                 # 開いたときに今のキャラの行を探す (a0 = キャラ番号, a1 = プレイヤー)
 CSEL_CUR_GP = -0x7588                                  # プレイヤーごとの今の行のノード (+0 行, +2 列)
-CVER_NAMES = {
-    0: 'ALL', 22: 'TV / ANIME', 21: 'CS', 20: "pop'n 20", 19: "pop'n 19", 18: "pop'n 18", 17: "pop'n 17", 16: "pop'n 16", 15: "pop'n 15",
-    14: "pop'n 14", 13: "pop'n 13", 12: "pop'n 12", 11: "pop'n 11",
-    10: "pop'n 10", 9: "pop'n 9", 8: "pop'n 8", 7: "pop'n 7",
-    6: "pop'n 6", 5: "pop'n 5", 4: "pop'n 4", 3: "pop'n 3", 2: "pop'n 2", 1: "pop'n 1",
-}
 ADJ_MUL = (0x174b20, 0x174b34, 0x17be44)
 ADJ_RANGE = {0x1e46b0: 0x2841ffc4, 0x1e46bc: 0x2402003c, 0x1e4784: 0x2841003d, 0x1e4790: 0x2402ffc4}
 ADJ_DISP = 0x1e3bf8                     # lb v1, -0x6f34(gp) (option screen: value shown / 4)
@@ -357,12 +351,6 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
     slow_hw = struct.unpack_from('<H', fs_slow_b, 2)[0] // 2
     csel_gver, cver_list, csel_chain, csel_nchars, csel_buf, csel_first = csel if csel else (0, [], 0, 0, 0, 0)
     cver_tab = ext.va(ext.put(bytes(cver_list), 4)) if cver_list else 0
-    cver_blobs = 0
-    if cver_list:
-        cver_blobs = []                                  # (日本語, 英語)
-        for fmt in ('◀ 緑ボタン：バージョン [ %s ] ▶', '◀ Green: version [ %s ] ▶'):
-            cblobs = [put_blob(fmt % CVER_NAMES.get(v, str(v)), 14) for v in cver_list]
-            cver_blobs.append(ext.va(ext.put(struct.pack('<%dI' % len(cblobs), *cblobs), 4)))
     itabs = []                                           # 項目の表（日本語, 英語。文字のほかは同じ）
     for texts in ([(i[0], i[7]) for i in ITEMS], ITEMS_EN):
         items = bytearray()
@@ -609,23 +597,6 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('jal', 'finish'); a.nop()
         a.op('beq', 'zero', 'zero', 'fr_ret'); a.nop()
         L('fr_csel')
-        if cver_blobs:
-            a.op('lw', 't1', S_CSEL, 's1'); a.op('subu', 't1', 's2', 't1'); a.op('sltiu', 't1', 't1', 3)
-            a.op('beq', 't1', 'zero', 'fr_ret'); a.nop()
-            a.op('jal', 'begin'); a.nop()
-            a.li('t8', NAVY); a.op('jal', 'color'); a.nop()
-            a.op('addiu', 'a0', 'zero', 88); a.op('addiu', 'a1', 'zero', 6)
-            a.op('addiu', 'a2', 'zero', 424); a.op('addiu', 'a3', 'zero', 28)
-            a.op('jal', 'rect'); a.nop()
-            a.li('t8', YELLOW); a.op('jal', 'color'); a.nop()
-            a.op('lbu', 't0', S_CVER, 's1'); a.op('sll', 't0', 't0', 2)
-            a.move('t2', 't0'); by_lang('t3', cver_blobs)
-            a.op('addu', 't1', 't3', 't2'); a.op('lw', 'a0', 0, 't1')
-            a.op('lhu', 't2', 2, 'a0'); a.op('srl', 't2', 't2', 1)
-            a.op('addiu', 'a1', 'zero', 256); a.op('subu', 'a1', 'a1', 't2')
-            a.op('addiu', 'a2', 'zero', 9)
-            a.op('jal', 'blob'); a.nop()
-            a.op('jal', 'finish'); a.nop()
         L('fr_ret')
         restore(FREGS, 16 * len(FREGS))
         a.op('lw', 'a1', GP_FRAME, 'gp')

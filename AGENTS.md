@@ -1,6 +1,6 @@
 # AGENTS.md — pop'n music 家庭用 全曲統合（pop'n 14 ベース）引き継ぎ書
 
-最終更新: 2026-12-01（4.60）
+最終更新: 2026-12-01（4.63）
 
 このファイルは、後から作業するエージェント向けの手引きです。技術的な詳細（各作品のデータ形式、アドレス、解析の経緯）は [REPORT.md](REPORT.md) にあります。まずこのファイル、次に REPORT.md の該当節を読んでください。
 
@@ -44,7 +44,7 @@ PS2 版 pop'n music 14 FEVER!（SLPM-66742）の ISO を Python スクリプト�
     - `SUDDEN+`（`-270..+90`、プレイ中 SELECT 着脱）、`LIFT`（`-200..0`、ボム位置連動）、`ROOF`（`0..400`、曲名の帯の下 y=30 から）、1 曲ごとのオートセーブ（既定 OFF、ゲームのオートセーブ ON 時のみ、リザルト画面の裏で保存画面なし）、リザルトに FAST / SLOW の回数、`FAST/SLOW`（各レーン判定文字上・同フェード）、`プログレッシブ表示`、自動ハイスピード（MAX/MIN/最長 BPM 選択＋純正風フォント `HI-SPEED x` 表示）、クイックリトライ（`1/3/5/7/9` + `2/4/6/8` + START で中断、リザルトでは同じ同時押しでオプション画面へ、ON/OFF 可能）、フリーモード COOL 判定記憶、mod メニュー操作中の選曲画面入力遮断。
 11. **配布対応（ローカル優先＋Web/自動生成フォールバック）**:
     - カテゴリアイコンはローカル `categoryimage/cropped/native/*.png` 優先、未配置時は Web ロゴ取得（8〜13・15〜20・BEMANI）または自動生成（1〜7・CS）。
-    - バナーはローカル `assets/banners*` 優先、未配置時は `remybanners.py` で RemyWiki から取得（曲名とジャンル名が一致したページだけ、なければゲーム内画像・文字の代替。REPORT 4.51。対象は 1〜5・PMP1・PMP2、4 以前および低解像度な PMP1/PMP2 の高解像度化）。
+    - バナーはローカル `assets/banners*` 優先、未配置時は `remybanners.py` で RemyWiki から取得（曲名とジャンル名が一致したページだけ、なければゲーム内画像・文字の代替。REPORT 4.61。対象は 1〜5・PMP1・PMP2、4 以前および低解像度な PMP1/PMP2 の高解像度化）。
 12. **プレビュー**: プレビューを持たない作品（11〜1・BEST HITS!）は、BGM の一部に **5 ボタン譜面（なければ NORMAL）のキー音を重ねて** 自前で作る（`previewmix.py`、キー音は BGM の 0.6 倍）。12・13・PMP1・PMP2 はゲーム内のプレビューを使う。
 13. **HYPER がない曲は HYPER なしのまま**（NORMAL で補わない）。バトル譜面だけは NORMAL から作る。
 14. **曲コメント・アーティスト名**: ゲーム内の情報を最優先（PS1 2〜6 もゲーム内表記を使用）。ゲームにない場合だけ Web（RemyWiki など）。
@@ -60,7 +60,7 @@ $PS2 = 'path/to/ps2'; $PS1 = 'path/to/ps1'; $PSP = 'path/to/psp'
 python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso build/popn14_mod.iso --iso12 $PS2/POPN12/Image.iso --isopmp2 $PSP/ISO/ULJM-05959.ISO --dlcpmp2 $PSP/GAME/ULJM05959 --isopmp $PSP/ISO/ULJM-05605.ISO --iso11 $PS2/POPN11/popn11.iso --iso10 $PS2/POPN10/Image.iso --iso9 $PS2/POPN9/popn9.iso --iso8 $PS2/POPN8/Image.iso --iso7 $PS2/POPN7/Image.iso --isobh $PS2/POPN_BESTHITS/Image.bin --iso6 $PS1/POPN6/POPNMUSIC6.BIN --iso5 $PS1/POPN5/SLPM_86937.BIN --iso4 $PS1/POPN4/POPNMUSIC4_APPEND.BIN --iso3 $PS1/POPN3/Image.bin --iso2 $PS1/POPN2/Image.bin --iso1 $PS1/POPN1/POPNMUSIC.BIN --isoanim $PS1/POPNMUSIC_ANIM/POPNMUSIC_ANIM.BIN --isodisney $PS1/POPN_DISNEY_TUNES/POPN_DISNEY_TUNES.BIN > build/log_mod.txt 2>&1
 ```
 
-- 第 1 引数 = 14 の ISO、第 2 引数 = 13 の ISO（13 は必須）、第 3 引数 = 出力。
+- 第 1 引数 = 14 の ISO、第 2 引数 = 13 の ISO、第 3 引数 = 出力（13 は省略でき、`14 出力 --iso13 …` の形でも渡せる）。
 - キャッシュは `build/cache/`（sha1 名）。キャッシュが温まっていれば数分〜十数分で完了。
 - 出力 ISO は約 12GB（全作品入り）。`build/` の空き容量に注意。
 - PCSX2 起動: `pcsx2-qt.exe -fastboot -- <iso>`。キー割り当て: Start = Enter、Select = Backspace、赤 = C、緑左右 = X / V、青左右 = D / F、黄左右 = S / G。
@@ -125,7 +125,8 @@ python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso buil
 
 ## 6. 現在の状況（2026-11-27 時点）
 
-- **最新の HostFS ビルド（2026-12-01）**: `build/popn14_hostfs_anim24/`（REPORT 4.60 まで。全 968 曲。PCSX2 で確認済み: たまゆらの切り取り、リザルトのクイックリトライ（フリー・チャレンジ）、マジカル★４・ポップンドリームの映像。ISO 版は未作成）。
+- **最新の HostFS ビルド（2026-12-01）**: `build/popn14_hostfs_anim25/`（REPORT 4.63 まで。全 968 曲。PCSX2 で起動・プレイ開始・キャラセレクト（上の文字表示なし）を確認。新しいバナー取得の結果は画面では未確認。ISO 版は未作成）。
+- **1 つ前の HostFS ビルド（2026-12-01）**: `build/popn14_hostfs_anim24/`（REPORT 4.60 まで。全 968 曲。PCSX2 で確認済み: たまゆらの切り取り、リザルトのクイックリトライ（フリー・チャレンジ）、マジカル★４・ポップンドリームの映像。ISO 版は未作成）。
 - **最新の ISO ビルド（2026-11-30）**: `build/popn14_mod_anim14.iso` と `build/popn14_hostfs_anim14/`（REPORT 4.51〜4.53 の修正入り）。HostFS 版を PCSX2 で確認済み: ハイスピードの表示と変更（1.0〜10.0）・デフォルトキャラ・黄ボタンのジャンプ・キャラセレクトの初期位置と並び。未確認: キー音の修正 21 曲の耳での確認、2 人用のハイスピード表示（シート 70）、対戦の 1P / 2P キャラの控え、ISO 版の起動。
 - **1 つ前のビルド（2026-11-29）**: `build/popn14_mod_anim13.iso`（`6561429 sectors`、`build_anim_entry … shrunk` は 0 件）— REPORT 4.38〜4.49 の修正入り（4.48 = キャラセレクトの初出・並び・黄ボタン・顔アイコン、4.49 = ハイスピード表示）。PSP キャラはポップンドリーム（PMP2 85）だけ定義が大きすぎて従来のコマ方式。実機確認待ち: リザルト裏のオートセーブ、PMP/PMP2 キャラの表示、SUDDEN+ の SELECT、LIFT の対象、リザルトの FAST/SLOW（右下・リザルトのみ）。
 - **最新の HostFS ビルド（2026-11-29）**: `build/popn14_hostfs_anim13/`（anim13 と同じ内容、3,034 ファイル）。PCSX2 では未確認。
