@@ -12,12 +12,12 @@ import os
 import unicodedata
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from fonts import pick
+from fonts import pick, find_all, JP_BOLD, SANS_BOLD
 
 W, H = 104, 26                                     # list name sprite size
 MAXW = 96                                          # native pop'n 14 max ink width before squeezing
-NOTO = r'C:\Windows\Fonts\NotoSansJP-VF.ttf'
-FONT = pick('HGSoeiKakugothicUB_X0213(04).ttc', 'YuGothB.ttc', 'meiryob.ttc', 'BIZ-UDGothicB.ttc', 'msgothic.ttc')
+NOTO = (find_all('NotoSansJP-VF.ttf', 'NotoSansJP[wght].ttf') or ['NotoSansJP-VF.ttf'])[0]   # 太さを変えられる版。なければ FONT
+FONT = pick('HGSoeiKakugothicUB_X0213(04).ttc', 'YuGothB.ttc', 'meiryob.ttc', 'BIZ-UDGothicB.ttc', 'msgothic.ttc', *JP_BOLD)
 SUPERSAMPLE = 4
 GENRE_WEIGHT = 880
 GENRE_SIZE = 14.5
@@ -140,7 +140,7 @@ def render(text, glyphs=None):
 
 
 # 曲名の字形がないときに使うフォント（順に試す）。HG 創英角ゴシックには「Ə」等がない
-TITLE_FALLBACK_FONTS = [NOTO, 'C:/Windows/Fonts/arialbd.ttf', 'C:/Windows/Fonts/seguisb.ttf']
+TITLE_FALLBACK_FONTS = [NOTO] + find_all('arialbd.ttf', 'seguisb.ttf', *SANS_BOLD)
 
 
 def _has_glyphs(font, text):

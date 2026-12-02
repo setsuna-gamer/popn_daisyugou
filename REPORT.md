@@ -1239,6 +1239,17 @@ PS2（7〜14・BH）および PSP（PMP1・PMP2・DLC）はゲーム内レコー
 - 全作品で、ALL 594 行・作品の枠の合計 809 行（以前は 879 行）。ログの `group` に、まとめた行と出した行が出る。
 - PCSX2 で確認: ALL のミミは 16 の衣装だけ、黄ボタンでヨシオ 7 にして決定 → 開き直してもヨシオ 7 のまま、CS に同名の重複なし。
 
+### 4.68 GitHub Actions で Windows・macOS・Linux 用のパッケージを作る（2026-12-02）
+
+- `.github/workflows/release.yml`: `windows-latest`・`macos-latest`（Apple シリコン）・`ubuntu-22.04`（glibc の古い環境で作り、新しい Linux でも動くように）で `tools/build_release.py` を動かす。Python 3.14、ライブラリの版は `requirements-release.txt`。作ったら `--help` で起動を確かめる。
+  - タグ（`[0-9]*.[0-9]*`）の push: 3 つの書庫と `.sha256` を、そのタグのリリースに付ける（`--clobber`）。リリースがなければ `.github/release-notes.md`（`{VERSION}` を置き換え）で作る。
+  - 手動実行（workflow_dispatch）: Artifacts に置くだけ。
+- `build_release.py`: 書庫の名前は `popn_daisyugou-<版>-<OS>-<CPU>`（`windows-amd64`・`macos-arm64`・`linux-amd64`）。Windows は zip、ほかは tar.gz（実行属性を残すため）。`.sha256` も出す。Python のライセンスの場所は OS で違うので順に探す。
+- `pgd.py`: `ctypes.windll` は Windows にしかないので、ほかの OS では `cryptography` の AES-CBC を使う（Windows の結果と一致することを確認）。
+- `fonts.py`: フォントをファイル名で探す（`fonts/`、Windows のシステム・ユーザーのフォント、macOS・Linux のフォントフォルダ、サブフォルダも）。表の Windows のフォントのあとに `JP_BOLD`（ヒラギノ角ゴシック W6、Noto Sans CJK / JP）、`SANS_BOLD` / `SANS_BLACK` / `SERIF_BOLD`（Arial・Georgia・Liberation・DejaVu）を試す。`categories.py`・`charbuild.py`・`genrefont.py` に直書きしていた `C:/Windows/Fonts/...` も `fonts` 経由にした。Windows で選ばれるフォントは以前と同じ。
+- 候補が 1 つも見つからない `pick` は `fonts.MISSING` に残り、`proto_stage3` が引数を読んだ直後の `fonts.require()` で、探したフォント名と `fonts/` の場所を表示して止まる（`--help` は止めない）。
+- 確認: Windows でパッケージを作り `--help` が動くこと。WSL（Oracle Linux 9、Python 3.12）で `requirements-release.txt` が入ること、フォントがないときに `require` で止まること、`fonts/` に Noto Sans JP を置くと 14+13 の HostFS ビルドが最後まで通ること。PyInstaller は WSL に `objdump`（binutils）がないため試していない（GitHub の Ubuntu には入っている）。macOS は手元にないため試していない。
+
 ### 6.1 POPDATA.PAK
 - 先頭は `u32 データ開始セクタ, u32 ファイル数`、続いて `(u32 セクタ, u32 バイト数)` × ファイル数 の目次です。
 - ファイル数: 1:341 / 2:721 / 3:458 / 4:583 / 5:1063 / 6:1775。

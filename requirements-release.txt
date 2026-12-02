@@ -1,0 +1,7 @@
+# 配布用パッケージ（tools/build_release.py、GitHub Actions）を作るときの版
+numpy==2.5.3
+pillow==12.3.0
+scipy==1.18.1
+av==19.0.2
+pyinstaller==6.22.3
+cryptography==51.0.0; sys_platform != "win32"

@@ -1,0 +1,77 @@
+# 配布用パッケージ（Windows / macOS / Linux）を作る。
+# - タグ（例: 261202.1）を push すると、3 つの OS 用の書庫をそのタグのリリースに付ける（リリースがなければ作る）。
+# - 手動実行（Actions タブの Run workflow）では、書庫を Artifacts に置くだけ（リリースは作らない）。
+name: release
+
+on:
+  push:
+    tags: ['[0-9]*.[0-9]*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version label for the package names (e.g. test)'
+        required: false
+        default: 'dev'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: macos-latest
+          - os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-release.txt
+      - name: Build package
+        shell: bash
+        env:
+          VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+        run: python tools/build_release.py "$VERSION"
+      - name: Check the executable starts
+        shell: bash
+        run: |
+          d=$(ls -d build/pyinstaller/stage/*/)
+          "$d/popn_daisyugou" --help | grep -q usage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.os }}
+          path: build/release/*
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -l dist
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            sed "s/{VERSION}/$TAG/g" .github/release-notes.md > notes.md
+            gh release create "$TAG" --title "$TAG" --notes-file notes.md --verify-tag
+          fi
+          gh release upload "$TAG" dist/* --clobber

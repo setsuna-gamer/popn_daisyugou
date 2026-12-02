@@ -45,9 +45,9 @@ Only pop'n music 14 is required. Everything else is optional.
 
 ## Requirements
 
-- **Windows** (DLC decryption uses the Windows cryptography API; font paths are also Windows-specific)
-- **Python 3** (developed on 3.14) with NumPy, Pillow, SciPy and PyAV. Not needed if you use the [Windows package](#windows-package).
-- **Fonts**: Japanese and Latin fonts in `C:\Windows\Fonts`. [Alternative fonts](#fonts) can be used.
+- **Windows, macOS or Linux**. Development and testing are done on Windows; the macOS and Linux packages are built by GitHub Actions and have been tested less.
+- **Python 3** (developed on 3.14) with NumPy, Pillow, SciPy and PyAV (on macOS and Linux, also `cryptography` for `--dlcpmp2`). Not needed if you use a [package](#packages-windows--macos--linux).
+- **Fonts**: Japanese and Latin fonts installed on the system, or copied into a `fonts` folder next to `tools` (or next to the program in a package). [Alternative fonts](#fonts) can be used.
 - **PCSX2** with the 128 MB RAM mode (real PS2 hardware is not supported)
 - **Disk space**: about 13.5 GB for a full ISO (about 11 GB for a HostFS folder), plus the cache
 - **Internet access** for banners and category logos that are not available locally
@@ -56,9 +56,11 @@ Only pop'n music 14 is required. Everything else is optional.
 python -m pip install numpy pillow scipy av
 ```
 
+On macOS and Linux, also run `python3 -m pip install cryptography` if you use `--dlcpmp2`. The exact versions used for the packages are in [requirements-release.txt](requirements-release.txt).
+
 ### Fonts
 
-The first font found is used: the default, then the alternatives in the order listed. To use another font, change the listed constant to its path (from the source code only, not in the Windows package).
+The first font found is used: the default, then the alternatives in the order listed. Fonts are looked up by file name in the `fonts` folder first, then in the system font folders (Windows; macOS `~/Library/Fonts`, `/Library/Fonts`, `/System/Library/Fonts`; Linux `~/.local/share/fonts`, `~/.fonts`, `/usr/local/share/fonts`, `/usr/share/fonts`, including subfolders). After the Windows fonts in the table, these are tried: Hiragino Sans W6 (macOS), Noto Sans CJK / Noto Sans JP Bold (Linux: the `fonts-noto-cjk` package or similar), and Arial, Georgia, Liberation or DejaVu for Latin text. If none is found, the build stops and lists the fonts it looked for. To use another font, change the listed constant to its path (from the source code only; with a package, copy the font into the `fonts` folder instead).
 
 | Used for | Default font | Constant | Suggested alternatives |
 |---|---|---|---|
@@ -82,9 +84,11 @@ FONT = r'C:\Windows\Fonts\YuGothB.ttc'
 
 ## Building
 
-### Windows package
+### Packages (Windows / macOS / Linux)
 
-The zip on the [releases page](https://github.com/setsuna-gamer/popn_daisyugou/releases) runs without Python. Extract it, open PowerShell in the extracted folder, and write `.\popn_daisyugou.exe` instead of `python -u tools/proto_stage3.py` in the commands below. The `build`, `assets` and `categoryimage` folders next to the exe are used. It contains no game data, banner images or decryption keys.
+The [releases page](https://github.com/setsuna-gamer/popn_daisyugou/releases) has packages that run without Python: Windows (x86-64, `.zip`), macOS (Apple silicon, `.tar.gz`) and Linux (x86-64, `.tar.gz`). They are built by GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) when a version tag is pushed. Extract one, open a terminal in the extracted folder, and write `.\popn_daisyugou.exe` (Windows) or `./popn_daisyugou` (macOS / Linux) instead of `python -u tools/proto_stage3.py` in the commands below. The `build`, `assets`, `categoryimage` and `fonts` folders next to the program are used. They contain no game data, banner images or decryption keys.
+
+On macOS, if the program is blocked because it is from an unidentified developer, run `xattr -dr com.apple.quarantine <extracted folder>` once.
 
 ### From source
 

@@ -607,21 +607,15 @@ def render_nameplate(name_str, size=(120, 34)):
     text = (name_str or '').strip()
     if not text:
         return im.resize((w, h), Image.LANCZOS)
-    # Pick a Japanese-capable bold font on Windows/Linux
-    font_paths = (
-        'C:/Windows/Fonts/meiryob.ttc',
-        'C:/Windows/Fonts/YuGothB.ttc',
-        'C:/Windows/Fonts/msgothic.ttc',
-        'C:/Windows/Fonts/arialbd.ttf',
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-    )
+    # 日本語の太字フォント（fonts.py で OS ごとに探す）
+    from fonts import find_all, JP_BOLD, SANS_BOLD
+    font_paths = find_all('meiryob.ttc', 'YuGothB.ttc', 'msgothic.ttc', *JP_BOLD, 'arialbd.ttf', *SANS_BOLD)
     def get_font(sz):
         for fp in font_paths:
-            if os.path.exists(fp):
-                try:
-                    return ImageFont.truetype(fp, sz)
-                except Exception:
-                    pass
+            try:
+                return ImageFont.truetype(fp, sz)
+            except Exception:
+                pass
         return ImageFont.load_default()
 
     fsz = 44

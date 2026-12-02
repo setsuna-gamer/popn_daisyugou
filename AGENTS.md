@@ -1,6 +1,6 @@
 # AGENTS.md — pop'n music 家庭用 全曲統合（pop'n 14 ベース）引き継ぎ書
 
-最終更新: 2026-12-01（4.67）
+最終更新: 2026-12-02（4.68）
 
 このファイルは、後から作業するエージェント向けの手引きです。技術的な詳細（各作品のデータ形式、アドレス、解析の経緯）は [REPORT.md](REPORT.md) にあります。まずこのファイル、次に REPORT.md の該当節を読んでください。
 
@@ -102,7 +102,7 @@ python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso buil
 | charver.py | キャラの初出（衣装ごと）・同名キャラのまとまり・各作品のキャラセレクトの並び（REPORT 4.48） |
 | psplayer.py | PMP1 / PMP2 のキャラアニメ（層・キーフレーム）を pop'n 14 の本体シートへ移す（REPORT 4.47） |
 | popn_pmp2.py / songs_pmp2.py | pop'n music portable 2（PSP + DLC、AC16〜20・`EXTRA_CHARTS` 譜面統合・AES アニメ合成・192×240 ポートレート連結） |
-| pgd.py | PSP DLC（`POPDLxxx`）の PGD 復号。鍵は同梱せず `build/pgd_keys.local.json`（または `POPN_PGD_KEYS`）から読む |
+| pgd.py | PSP DLC（`POPDLxxx`）の PGD 復号（AES は Windows では bcrypt.dll、macOS・Linux では `cryptography`）。鍵は同梱せず `build/pgd_keys.local.json`（または `POPN_PGD_KEYS`）から読む |
 | remybanners.py | ローカル優先＋RemyWiki／公式 HP からの高解像度バナー取得（pop'n 1〜4・PMP1・PMP2 対応） |
 | popn10.py / songs10.py | pop'n 10 の読み込み / 曲振り分け（`SAME_AS_NEWER`） |
 | popn9.py / songs9.py | pop'n 9（CS9 `vol==0` 補正含む） |
@@ -120,14 +120,16 @@ python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso buil
 | comments_old.py | 8・7・BH の曲コメント |
 | modmenu.py | ハイスピード 0.1 刻み、自動ハイスピード、mod メニュー（2+4+6）、キャラセレクト緑ボタンバージョン切替、FAST/SLOW、判定調整 4ms 等（REPORT 4.26） |
 | songs11.py / songs12.py / songs13.py | 11〜13 の曲振り分け |
-| fonts.py | フォントの選択（候補のうち最初に見つかったもの） |
-| build_release.py | 配布用の Windows exe と zip（PyInstaller、`build/release/`、REPORT 4.66） |
+| fonts.py | フォントの選択（候補のうち最初に見つかったもの。`fonts/`・Windows・macOS・Linux のフォントフォルダをファイル名で探す。見つからなければ `require()` でビルドの最初に止める、REPORT 4.68） |
+| build_release.py | 配布用パッケージ（PyInstaller、`build/release/`。今の OS 用: Windows は zip、macOS・Linux は tar.gz と `.sha256`、REPORT 4.66 / 4.68） |
+| （ルート）.github/workflows/release.yml | GitHub Actions。タグの push で Windows・macOS・Linux のパッケージを作ってリリースに付ける（リリースがなければ `.github/release-notes.md` から作る）。手動実行は Artifacts だけ。版は `requirements-release.txt`（REPORT 4.68） |
 | fontext.py | 曲コメントの、純正にない字（第 2 水準の漢字）を足す（REPORT 4.55） |
 | ps1anim.py | PS1 pop'n 6 のキャラアニメ（AE 形式、`POPDATA #7..#67`）を pop'n 14 本体シートへ変換（REPORT 4.34） |
 | ps1old.py | PS1 pop'n 1〜4 の画像バンク（Konami LZ・タイル／セル）・アクション表・曲→キャラ番号・ネームプレート。pop'n 1〜4 の曲の担当キャラを元データから決めて本物のアニメにする（REPORT 4.35 / 4.36） |
 
 ## 6. 現在の状況（2026-11-27 時点）
 
+- **配布物は GitHub Actions で作る**（2026-12-02〜、REPORT 4.68）: 版のタグ（例: `261203.1`）を push すると 3 つの OS 用が付く。リリースの説明を自分で書くときは、タグの push より前に `gh release create` しておく（ワークフローは既存のリリースにはファイルを足すだけ）。
 - **最新リリース 261202.1**（2026-12-02、REPORT 4.67 まで）: 配布物の exe で 14+13 の HostFS ビルドが完了することを確認（全作品ビルドの ISO は未作成）。
 - **リリース 261201.1**: GitHub の setsuna-gamer/popn_daisyugou（公開）。配布物は `tools/build_release.py` の zip だけ（ISO・ゲームデータは公開しない）。exe の全作品ビルドの ISO は `build/popn14_mod_261201.1.iso`（6,622,074 セクタ、PCSX2 で起動〜プレイ開始を確認）。
 - **最新の HostFS ビルド（2026-12-01）**: `build/popn14_hostfs_anim25/`（REPORT 4.67 まで。全 968 曲。PCSX2 で起動・プレイ開始・キャラセレクト（上の文字表示なし）を確認。新しいバナー取得の結果は画面では未確認。ISO 版は未作成）。

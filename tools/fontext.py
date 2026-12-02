@@ -6,14 +6,14 @@
 """
 import struct
 from PIL import Image, ImageDraw, ImageFont
-from fonts import pick
+from fonts import pick, JP_BOLD
 from tex import Page
 
 SHEET = 1
 GROUP_VA, EXTRA_VA = 0x227ff0, 0x21aa50                # JIS の表（u32 x 256）、追加の列（u16 x 240）
 EXTRA_REFS = (0x135b54, 0x135b5c)                      # 追加の列の番地を作る lui / addiu
 EXTRA_N, EXTRA_MAX = 240, 48                           # 列の長さ、使えるマス（y = 320 から下はカテゴリの絵）
-FONT = pick('BIZ-UDGothicB.ttc', 'YuGothB.ttc', 'meiryob.ttc', 'NotoSansJP-VF.ttf')
+FONT = pick('BIZ-UDGothicB.ttc', 'YuGothB.ttc', 'meiryob.ttc', 'NotoSansJP-VF.ttf', *JP_BOLD)
 
 
 def jis(ch):

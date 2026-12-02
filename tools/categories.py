@@ -92,17 +92,12 @@ _FALLBACK_CACHE = {}
 
 
 def _load_font(size):
-    for path in (
-        'C:/Windows/Fonts/arialbd.ttf',
-        'C:/Windows/Fonts/impact.ttf',
-        'C:/Windows/Fonts/meiryob.ttc',
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-    ):
-        if os.path.exists(path):
-            try:
-                return ImageFont.truetype(path, size)
-            except Exception:
-                pass
+    from fonts import find_all, SANS_BOLD, JP_BOLD
+    for path in find_all('arialbd.ttf', 'impact.ttf', 'meiryob.ttc', *SANS_BOLD, *JP_BOLD):
+        try:
+            return ImageFont.truetype(path, size)
+        except Exception:
+            pass
     return ImageFont.load_default()
 
 
@@ -158,8 +153,8 @@ def _fetch_logo_icon(key, size=(130, 118)):
 def cs_emblem(text='CS', color=(0, 150, 230, 255)):
     """キャラセレクトの作品表示の「CS」「TV」（純正の数字と同じ、太い書体・縁取り）。"""
     from PIL import ImageDraw, ImageFilter, ImageFont
-    from fonts import pick
-    f = ImageFont.truetype(pick('georgiab.ttf', 'timesbd.ttf', 'arialbd.ttf'), 168)
+    from fonts import pick, SERIF_BOLD, SANS_BOLD, JP_BOLD
+    f = ImageFont.truetype(pick('georgiab.ttf', 'timesbd.ttf', 'arialbd.ttf', *SERIF_BOLD, *SANS_BOLD, *JP_BOLD), 168)
     m = Image.new('L', (420, 240), 0)
     d = ImageDraw.Draw(m)
     d.text((40, 10), text, font=f, fill=255, stroke_width=6, stroke_fill=255)

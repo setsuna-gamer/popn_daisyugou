@@ -32,5 +32,8 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Fonts copied by the user (fonts.py looks here first; most fonts may not be redistributed)
+/fonts/
+
 # Local-only keys and settings
 *.local.json

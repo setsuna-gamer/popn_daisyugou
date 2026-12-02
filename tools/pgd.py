@@ -1,22 +1,23 @@
-"""PSP NPDRM EDAT / PGD (drm_type=1) decryptor using Windows CNG (bcrypt.dll).
+"""PSP NPDRM EDAT / PGD (drm_type=1) decryptor (AES: Windows CNG (bcrypt.dll), or the `cryptography` package elsewhere).
 
 Implements the standard libkirk / amctrl BB-MAC + BB-Cipher PGD decryption
 for drm_type=1 containers (key_index 1 / 2, DNAS fixed keys dnas_key1A90 / dnas_key1AA0).
-No external Python crypto packages required on Windows.
+No external Python crypto packages required on Windows. macOS / Linux need `pip install cryptography`.
 """
 import ctypes
 import json
 import os
 import struct
+import sys
 
 # Windows CNG (bcrypt.dll) AES-128-CBC wrapper
-_bcrypt = ctypes.windll.bcrypt
+_bcrypt = ctypes.windll.bcrypt if sys.platform == 'win32' else None
 _BCRYPT_AES_ALGORITHM = "AES"
 _BCRYPT_CHAINING_MODE = "ChainingMode"
 _BCRYPT_CHAIN_MODE_CBC = "ChainingModeCBC"
 
 
-class _AesCbc:
+class _AesCbcWin:
     def __init__(self, key_bytes):
         self._alg = ctypes.c_void_p()
         self._key = ctypes.c_void_p()
@@ -47,6 +48,27 @@ class _AesCbc:
 
     def decrypt(self, data, iv=b'\x00' * 16):
         return self._crypt(data, False, iv)
+
+
+class _AesCbcLib:
+    """macOS / Linux: the `cryptography` package"""
+    def __init__(self, key_bytes):
+        try:
+            from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        except ImportError:
+            raise ImportError('--dlcpmp2 needs the cryptography package on this OS: pip install cryptography') from None
+        self._new = lambda iv: Cipher(algorithms.AES(key_bytes), modes.CBC(iv))
+
+    def encrypt(self, data, iv=b'\x00' * 16):
+        e = self._new(iv).encryptor()
+        return e.update(data) + e.finalize()
+
+    def decrypt(self, data, iv=b'\x00' * 16):
+        d = self._new(iv).decryptor()
+        return d.update(data) + d.finalize()
+
+
+_AesCbc = _AesCbcWin if _bcrypt is not None else _AesCbcLib
 
 
 # The key values are not distributed with this project.  They are read from a local JSON file the first time a

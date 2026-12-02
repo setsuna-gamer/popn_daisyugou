@@ -1269,6 +1269,8 @@ def main():
     ap.add_argument('--hostfs', action='store_true',
                     help='write a PCSX2 HostFS folder (patched ELF + loose data files) to the output path instead of an ISO')
     a = ap.parse_args()
+    import fonts
+    fonts.require()
     if a.out_legacy is not None:
         a.iso13 = a.out_or_iso13
         a.out = a.out_legacy

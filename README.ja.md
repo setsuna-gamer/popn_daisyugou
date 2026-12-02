@@ -45,9 +45,9 @@ PS2 版 pop'n music 14 FEVER!（SLPM-66742）をベースに、ほかの家庭�
 
 ## 必要なもの
 
-- **Windows**（DLC の復号に Windows の暗号 API を使います。フォントのパスも Windows 用です）
-- **Python 3**（開発環境は 3.14）と NumPy・Pillow・SciPy・PyAV。[Windows 用パッケージ](#windows-用パッケージ)を使う場合は不要です。
-- **フォント**: `C:\Windows\Fonts` にある日本語・欧文フォント。[代替フォント](#フォント)も使えます。
+- **Windows・macOS・Linux**。開発と動作確認は Windows で行っています。macOS・Linux 用のパッケージは GitHub Actions で作っており、確認は Windows ほど行っていません。
+- **Python 3**（開発環境は 3.14）と NumPy・Pillow・SciPy・PyAV（macOS・Linux で `--dlcpmp2` を使う場合は `cryptography` も）。[パッケージ](#パッケージwindows--macos--linux)を使う場合は不要です。
+- **フォント**: システムに入っている日本語・欧文フォント、または `tools` と同じ場所の `fonts` フォルダ（パッケージではプログラムと同じ場所）に置いたフォント。[代替フォント](#フォント)も使えます。
 - 128MB RAM モードに設定した **PCSX2**（PS2 実機には対応していません）
 - **空き容量**: 全作品入りの ISO で約 13.5GB（HostFS 用フォルダは約 11GB）と、キャッシュの分
 - **インターネット接続**: 手元にないバナーとカテゴリロゴの取得に使います
@@ -56,9 +56,11 @@ PS2 版 pop'n music 14 FEVER!（SLPM-66742）をベースに、ほかの家庭�
 python -m pip install numpy pillow scipy av
 ```
 
+macOS・Linux で `--dlcpmp2` を使う場合は `python3 -m pip install cryptography` も実行してください。パッケージに使った版は [requirements-release.txt](requirements-release.txt) にあります。
+
 ### フォント
 
-既定のフォント、代替フォントの順に、最初に見つかったものを使います。ほかのフォントを使うときは、表の定数をそのパスに変更してください（ソースコードから使う場合だけ。Windows 用パッケージでは変更できません）。
+既定のフォント、代替フォントの順に、最初に見つかったものを使います。フォントはファイル名で、まず `fonts` フォルダ、次にシステムのフォントフォルダ（Windows、macOS の `~/Library/Fonts`・`/Library/Fonts`・`/System/Library/Fonts`、Linux の `~/.local/share/fonts`・`~/.fonts`・`/usr/local/share/fonts`・`/usr/share/fonts`。サブフォルダも含む）から探します。表の Windows のフォントのあとに、ヒラギノ角ゴシック W6（macOS）、Noto Sans CJK / Noto Sans JP Bold（Linux。`fonts-noto-cjk` パッケージなど）、欧文用の Arial・Georgia・Liberation・DejaVu を試します。どれも見つからないときは、探したフォントを表示してビルドを止めます。ほかのフォントを使うときは、表の定数をそのパスに変更してください（ソースコードから使う場合だけ。パッケージでは変更できません。パッケージでは `fonts` フォルダに置いてください）。
 
 | 用途 | 既定のフォント | 変更する定数 | 代替フォントの例 |
 |---|---|---|---|
@@ -82,9 +84,11 @@ FONT = r'C:\Windows\Fonts\YuGothB.ttc'
 
 ## ビルド
 
-### Windows 用パッケージ
+### パッケージ（Windows / macOS / Linux）
 
-[リリースページ](https://github.com/setsuna-gamer/popn_daisyugou/releases)の zip は、Python なしで動きます。展開したフォルダで PowerShell を開き、以下のコマンドの `python -u tools/proto_stage3.py` を `.\popn_daisyugou.exe` に置き換えて実行してください。exe と同じ場所の `build`・`assets`・`categoryimage` フォルダを使います。ゲームのデータ・バナー画像・復号鍵は含まれていません。
+[リリースページ](https://github.com/setsuna-gamer/popn_daisyugou/releases)に、Python なしで動くパッケージがあります: Windows（x86-64、`.zip`）、macOS（Apple シリコン、`.tar.gz`）、Linux（x86-64、`.tar.gz`）。版のタグを push すると GitHub Actions（[.github/workflows/release.yml](.github/workflows/release.yml)）が作ります。展開したフォルダでターミナルを開き、以下のコマンドの `python -u tools/proto_stage3.py` を `.\popn_daisyugou.exe`（Windows）または `./popn_daisyugou`（macOS・Linux）に置き換えて実行してください。プログラムと同じ場所の `build`・`assets`・`categoryimage`・`fonts` フォルダを使います。ゲームのデータ・バナー画像・復号鍵は含まれていません。
+
+macOS で「開発元を確認できない」として止められたときは、`xattr -dr com.apple.quarantine <展開したフォルダ>` を一度実行してください。
 
 ### ソースコードから
 
