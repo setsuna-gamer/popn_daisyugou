@@ -232,6 +232,7 @@ Press pop'n buttons **2+4+6** together on music select. The menu is in Japanese 
 | Left / right yellow | Switch to the previous / next version's costume or color of the same character |
 
 - The version is the game in which the costume first appeared. Costumes that debuted in songs new to the home releases are under "CS".
+- In each list (ALL, each version, CS), a character's costumes are shown as one icon with the newest costume; use the yellow buttons for the others. Licensed costumes are not grouped.
 - The usual Mimi and Nyami come first, followed by each game's own character select order (except for games without order data).
 - The green arrows on screen show the buttons that change the version; they light up and a sound plays when pressed. Changing the version moves the cursor to that version's Mimi.
 - Costumes for licensed songs are under "TV / ANIME". They are separate characters, even if the name is the same.

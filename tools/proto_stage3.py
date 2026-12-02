@@ -1797,10 +1797,33 @@ def main():
     chain_va = ext.va(ext.put(struct.pack('<%dH' % (2 * n_chars), *(prv + nxt)), 4))
     rows = len(grid) // 16
     assert len(grid_ver) == rows
-    grid_ver_va = ext.va(ext.put(bytes(grid_ver), 4))
+    # 同名キャラ（版権を除く）は、一覧（ALL・作品の枠）ごとに 1 行だけ出す: 初出が新しい衣装、同じなら並びが先のもの
+    # grid_ver の 0x80 = ALL では出さない、0x40 = 作品の枠では出さない。csel_rep = キャラ番号 -> 出る行の先頭のキャラ
+    rep_all, rep_ver = list(range(n_chars)), list(range(n_chars))
+    vis_all, vis_ver = set(), set()
+    groups = {}
+    for k, (ids_, ver_r, fam, ver_c) in enumerate(char_rows):
+        for scope in ('all', ver_r):
+            key = (scope, 'tv%d' % k if ver_r == CV.TV else fam)
+            if key not in groups or ver_c > char_rows[groups[key]][3]:
+                groups[key] = k
+    for k, (ids_, ver_r, fam, ver_c) in enumerate(char_rows):
+        key = 'tv%d' % k if ver_r == CV.TV else fam
+        ka, kv = groups['all', key], groups[ver_r, key]
+        for c in ids_:
+            rep_all[c], rep_ver[c] = char_rows[ka][0][0], char_rows[kv][0][0]
+        (vis_all.add(k) if ka == k else None, vis_ver.add(k) if kv == k else None)
+    grid_flag = [0] + [ver_r | (0 if k in vis_all else 0x80) | (0 if k in vis_ver else 0x40) for k, (_, ver_r, _, _) in enumerate(char_rows)]
+    grid_ver_va = ext.va(ext.put(bytes(grid_flag), 4))
+    csel_rep = ext.va(ext.put(struct.pack('<%dH' % (2 * n_chars), *(rep_all + rep_ver)), 4))
+    print('char select: %d rows in ALL, %d in the versions' % (len(vis_all), len(vis_ver)))
+    for (scope, fam), k0 in sorted(groups.items(), key=lambda x: str(x[0])):
+        ks = [k for k, r in enumerate(char_rows) if r[2] == fam and scope in ('all', r[1])]
+        if len(ks) > 1:
+            print('  group %s %s: show %s of %s' % (scope, fam, (char_rows[k0][0][0], char_rows[k0][3]), [(char_rows[k][0][0], char_rows[k][3]) for k in ks]))
     cver_list = [0] + sorted({v for v in grid_ver if v > 0}, key=lambda v: {CV.CS: 0, CV.TV: 1}.get(v, -v))   # CS・TV は最後
     # 緑ボタンで切り替えたときに選ぶキャラ（その枠の先頭 = ミミ）
-    cver_first = [next(ids_[0] for ids_, ver_r, _, _ in char_rows if v in (0, ver_r)) for v in cver_list]
+    cver_first = [next(row_[0][0] for k, row_ in enumerate(char_rows) if (k in vis_all if v == 0 else row_[1] == v and k in vis_ver)) for v in cver_list]
     cver_first_va = ext.va(ext.put(struct.pack('<%dH' % len(cver_first), *cver_first), 4))
     print('char select: %d rows across versions %s' % (rows, cver_list))
     point(elf, GRID_LUI, GRID_USE, ext.va(ext.put(grid)))
@@ -1973,7 +1996,7 @@ def main():
     for k0 in range(a.clone):
         song_bpms.append(song_bpms[k0 % DUMMY])
     bpm_tab_va = ext.va(ext.put(b''.join(struct.pack('<3H', *b) for b in song_bpms), 4))
-    MOD.patch(elf, ext, fo, mod_cfg, mod_adj, bpm_tab_va, len(song_bpms), csel=(grid_ver_va, cver_list, chain_va, n_chars, buf, cver_first_va),
+    MOD.patch(elf, ext, fo, mod_cfg, mod_adj, bpm_tab_va, len(song_bpms), csel=(grid_ver_va, cver_list, chain_va, n_chars, buf, cver_first_va, csel_rep),
               hs_labels=HL.build(raw, read_entry, SpriteDef, new_entries), slotmap=smap)
 
     # ---- HostFS: virtual disc code and its extent table in ext (before the heap start is fixed)

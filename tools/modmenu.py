@@ -147,6 +147,7 @@ CSEL_GRID_HOOK, CSEL_IN_HOOK = 0x18598c, 0x184e94    # char select grid filter /
 CSEL_BUILD_GRID, CSEL_BUILD_NODES, CSEL_RESET_CUR, CSEL_IN_ORIG = 0x185900, 0x185630, 0x185a40, 0x186280
 CSEL_SET_CHAR = 0x186630                               # a0 = プレイヤー、a1 = キャラ番号: 選び直して立ち絵を読む
 CSEL_COLOR = 0x185b60                                  # 色の切り替え (a0 = プレイヤー, a1 = +1 右黄 / -1 左黄)
+CSEL_FIND_SET = 0x186680                                # キャラを選び直すとき（0x186630）に行を探す所
 CSEL_FIND_SITES = (0x186108, 0x186124)                 # 開いたときに今のキャラの行を探す (a0 = キャラ番号, a1 = プレイヤー)
 CSEL_CUR_GP = -0x7588                                  # プレイヤーごとの今の行のノード (+0 行, +2 列)
 ADJ_MUL = (0x174b20, 0x174b34, 0x17be44)
@@ -299,7 +300,7 @@ def _lane_words():
 def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_labels=None, slotmap=0):
     """cfg: VA of the CFG_SIZE settings bytes inside the save data; adj: VA of the judge-adjust byte.
     bpm_tab: optional VA of u16[bpm_count] table holding each song's main/max/min BPM.
-    csel: optional (grid_ver_va, cver_list, chain_va, n_chars, csel_buf_va) for green-button character version switching."""
+    csel: optional (grid_ver_va, cver_list, chain_va, n_chars, csel_buf_va, cver_first_va, csel_rep_va) for green-button character version switching."""
     # ---- data
     st = ext.va(ext.alloc(STATE_SIZE, 16))
     as_par = ext.alloc(0x30, 16)                            # オートセーブのスレッドの ThreadParam
@@ -352,7 +353,7 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
     fs_slow_out = ext.va(ext.put(fs_slow_ob, 4))
     fast_hw = struct.unpack_from('<H', fs_fast_b, 2)[0] // 2
     slow_hw = struct.unpack_from('<H', fs_slow_b, 2)[0] // 2
-    csel_gver, cver_list, csel_chain, csel_nchars, csel_buf, csel_first = csel if csel else (0, [], 0, 0, 0, 0)
+    csel_gver, cver_list, csel_chain, csel_nchars, csel_buf, csel_first, csel_rep = csel if csel else (0, [], 0, 0, 0, 0, 0)
     cver_tab = ext.va(ext.put(bytes(cver_list), 4)) if cver_list else 0
     itabs = []                                           # 項目の表（日本語, 英語。文字のほかは同じ）
     for texts in ([(i[0], i[7]) for i in ITEMS], ITEMS_EN):
@@ -1705,9 +1706,14 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             L('csel_grid_filter')
             a.op('lui', 't0', _hi(st + S_CVER)); a.op('lbu', 't0', _lo(st + S_CVER), 't0')
             a.li('t1', cver_tab); a.op('addu', 't1', 't1', 't0'); a.op('lbu', 't0', 0, 't1')
-            a.op('beq', 't0', 'zero', 'cg_keep'); a.nop()          # 0 = ALL
             a.li('t1', csel_gver); a.op('addu', 't1', 't1', 's7'); a.op('lbu', 't1', 0, 't1')
             a.op('beq', 't1', 'zero', 'cg_keep'); a.nop()          # 0 = random row (always keep)
+            a.op('bne', 't0', 'zero', 'cg_ver'); a.nop()
+            a.op('andi', 't1', 't1', 0x80)                         # 0 = ALL: 同名キャラは新しい衣装の行だけ
+            a.op('beq', 't1', 'zero', 'cg_keep'); a.nop()
+            a.op('j', 0x1859f0); a.nop()                           # skip this row
+            L('cg_ver')                                            # 0x40 = 同じ枠に同名キャラの新しい衣装がある
+            a.op('andi', 't1', 't1', 0x7f)
             a.op('beq', 't1', 't0', 'cg_keep'); a.nop()
             a.op('j', 0x1859f0); a.nop()                           # skip this row
             L('cg_keep')
@@ -1717,13 +1723,18 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             # 色の切り替え（黄ボタン）: 行の中ではなく、同じキャラの衣装を作品順につないだ表（csel_chain:
             # 前の番号 u16 x n、次の番号 u16 x n）で動かす。今の行のセルを次のキャラに書き換える。
             # 2 人が同じ行にいるときに相手のキャラまで変わらないよう、列はプレイヤーごとに分ける
+            def cc_nodes():
+                a.op('addiu', 't1', 'gp', CSEL_CUR_GP)
+                a.op('sll', 't0', 'a0', 2); a.op('addu', 't0', 't1', 't0'); a.op('lw', 't2', 0, 't0')   # 自分のノード
+                a.op('xori', 't3', 'a0', 1)
+                a.op('sll', 't0', 't3', 2); a.op('addu', 't0', 't1', 't0'); a.op('lw', 't4', 0, 't0')   # 相手のノード
+                a.li('t5', csel_buf)
+                a.op('lh', 't6', 0, 't2'); a.op('sll', 't7', 't6', 5); a.op('addu', 't5', 't5', 't7')   # 行の先頭
+            L('csel_place')                                        # 今の行に出すキャラを a1 にする (a0 = プレイヤー)
+            cc_nodes()
+            a.op('beq', 'zero', 'zero', 'cc_opp'); a.move('t8', 'a1')
             L('csel_color')
-            a.op('addiu', 't1', 'gp', CSEL_CUR_GP)
-            a.op('sll', 't0', 'a0', 2); a.op('addu', 't0', 't1', 't0'); a.op('lw', 't2', 0, 't0')   # 自分のノード
-            a.op('xori', 't3', 'a0', 1)
-            a.op('sll', 't0', 't3', 2); a.op('addu', 't0', 't1', 't0'); a.op('lw', 't4', 0, 't0')   # 相手のノード
-            a.li('t5', csel_buf)
-            a.op('lh', 't6', 0, 't2'); a.op('sll', 't7', 't6', 5); a.op('addu', 't5', 't5', 't7')   # 行の先頭
+            cc_nodes()
             a.op('lh', 't7', 2, 't2'); a.op('sll', 't7', 't7', 2); a.op('addu', 't7', 't5', 't7')
             a.op('lw', 't7', 0, 't7')                                                        # 今のキャラ
             a.li('t8', csel_chain)
@@ -1731,6 +1742,7 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             a.li('t9', csel_chain + 2 * csel_nchars); a.move('t8', 't9')
             L('cc_tab')
             a.op('sll', 't7', 't7', 1); a.op('addu', 't8', 't8', 't7'); a.op('lhu', 't8', 0, 't8')  # 次のキャラ
+            L('cc_opp')
             a.op('beq', 't4', 'zero', 'cc_set'); a.nop()
             a.op('lh', 't9', 0, 't4'); a.op('bne', 't9', 't6', 'cc_set'); a.nop()
             a.op('lh', 't9', 2, 't4'); a.op('sll', 't9', 't9', 2); a.op('addu', 't9', 't5', 't9')
@@ -1742,11 +1754,36 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             a.op('sh', 'a0', 2, 't2')
             a.op('jr', 'ra'); a.nop()
 
+            # 今のキャラ (a0) の行を探す (a1 = プレイヤー)。同名キャラのまとまりで行が出ていない衣装なら、まとまりの行へ
+            # 移り、その行に出すキャラをこの衣装にする。v0 = 見つかったか
+            L('csel_locate')
+            a.op('addiu', 'sp', 'sp', -32); a.op('sd', 'ra', 0, 'sp')
+            a.op('sd', 'a0', 8, 'sp'); a.op('sd', 'a1', 16, 'sp')
+            a.op('jal', CSEL_RESET_CUR); a.nop()
+            a.op('bne', 'v0', 'zero', 'csl_out'); a.nop()
+            a.op('ld', 'a0', 8, 'sp'); a.op('ld', 'a1', 16, 'sp')
+            a.op('sltiu', 't0', 'a0', csel_nchars); a.op('beq', 't0', 'zero', 'csl_out'); a.nop()
+            a.li('t1', csel_rep)
+            a.op('lui', 't0', _hi(st + S_CVER)); a.op('lbu', 't0', _lo(st + S_CVER), 't0')
+            a.op('beq', 't0', 'zero', 'csl_tab'); a.nop()
+            a.op('addiu', 't1', 't1', 2 * csel_nchars)             # 作品の枠のまとまり
+            L('csl_tab')
+            a.op('sll', 't2', 'a0', 1); a.op('addu', 't1', 't1', 't2'); a.op('lhu', 't1', 0, 't1')
+            a.op('beq', 't1', 'a0', 'csl_out'); a.op('addu', 'v0', 'zero', 'zero')
+            a.op('jal', CSEL_RESET_CUR); a.move('a0', 't1')
+            a.op('beq', 'v0', 'zero', 'csl_out'); a.nop()
+            a.op('ld', 'a0', 16, 'sp')
+            a.op('jal', 'csel_place'); a.op('ld', 'a1', 8, 'sp')
+            a.op('addiu', 'v0', 'zero', 1)
+            L('csl_out')
+            a.op('ld', 'ra', 0, 'sp')
+            a.op('jr', 'ra'); a.op('addiu', 'sp', 'sp', 32)
+
             # 開いたとき、今のキャラが絞り込んだ一覧にいなければ、絞り込みを ALL に戻して探し直す
             L('csel_find')
             a.op('addiu', 'sp', 'sp', -32); a.op('sd', 'ra', 0, 'sp')
             a.op('sd', 'a0', 8, 'sp'); a.op('sd', 'a1', 16, 'sp')
-            a.op('jal', CSEL_RESET_CUR); a.nop()
+            a.op('jal', 'csel_locate'); a.nop()
             a.op('bne', 'v0', 'zero', 'cf_out'); a.nop()
             a.op('lui', 't0', _hi(st + S_CVER)); a.op('lbu', 't1', _lo(st + S_CVER), 't0')
             a.op('beq', 't1', 'zero', 'cf_out'); a.nop()
@@ -1754,9 +1791,9 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             a.op('jal', CSEL_BUILD_GRID); a.nop()
             a.op('jal', CSEL_BUILD_NODES); a.nop()
             a.move('a0', 's1')                                 # 作り直すと 1P の位置も消えるので、1P から探し直す
-            a.op('jal', CSEL_RESET_CUR); a.op('addu', 'a1', 'zero', 'zero')
+            a.op('jal', 'csel_locate'); a.op('addu', 'a1', 'zero', 'zero')
             a.op('ld', 'a0', 8, 'sp')
-            a.op('jal', CSEL_RESET_CUR); a.op('ld', 'a1', 16, 'sp')
+            a.op('jal', 'csel_locate'); a.op('ld', 'a1', 16, 'sp')
             L('cf_out')
             a.op('ld', 'ra', 0, 'sp')
             a.op('jr', 'ra'); a.op('addiu', 'sp', 'sp', 32)
@@ -1890,6 +1927,7 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         _put(elf, fo, CSEL_IN_HOOK, jal_word(A('csel_input')), jal_word(CSEL_IN_ORIG))
         _put(elf, fo, CSEL_COLOR, j_word(A('csel_color')), 0x00043880)
         _put(elf, fo, CSEL_COLOR + 4, 0, 0x27838a78)
+        _put(elf, fo, CSEL_FIND_SET, jal_word(A('csel_locate')), jal_word(CSEL_RESET_CUR))
         for va in CSEL_FIND_SITES:
             _put(elf, fo, va, jal_word(A('csel_find')), jal_word(CSEL_RESET_CUR))
     _put(elf, fo, LANE_HOOK, j_word(A('lane')), 0xae4000fc)
