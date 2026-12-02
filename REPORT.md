@@ -1249,7 +1249,7 @@ PS2（7〜14・BH）および PSP（PMP1・PMP2・DLC）はゲーム内レコー
 - `fonts.py`: フォントをファイル名で探す（`fonts/`、Windows のシステム・ユーザーのフォント、macOS・Linux のフォントフォルダ、サブフォルダも）。表の Windows のフォントのあとに `JP_BOLD`（ヒラギノ角ゴシック W6、Noto Sans CJK / JP）、`SANS_BOLD` / `SANS_BLACK` / `SERIF_BOLD`（Arial・Georgia・Liberation・DejaVu）を試す。`categories.py`・`charbuild.py`・`genrefont.py` に直書きしていた `C:/Windows/Fonts/...` も `fonts` 経由にした。Windows で選ばれるフォントは以前と同じ。
 - 候補が 1 つも見つからない `pick` は `fonts.MISSING` に残り、`proto_stage3` が引数を読んだ直後の `fonts.require()` で、探したフォント名と `fonts/` の場所を表示して止まる（`--help` は止めない）。
 - 確認: Windows でパッケージを作り `--help` が動くこと。WSL（Oracle Linux 9、Python 3.12）で `requirements-release.txt` が入ること、フォントがないときに `require` で止まること、`fonts/` に Noto Sans JP を置くと 14+13 の HostFS ビルドが最後まで通ること。PyInstaller は WSL に `objdump`（binutils）がないため試していない（GitHub の Ubuntu には入っている）。macOS は手元にないため試していない。
-- Actions の初回（手動実行）: Windows・Linux は成功（`--help` も通る）。macOS は 2 回とも「ランナーが割り当てられない」で 15 分後に失敗（GitHub の arm64 ランナーの混雑。中身の問題ではない）。そのため release ジョブは `!cancelled()` にして、できた OS の分だけ付ける。
+- Actions の初回（手動実行）: Windows・Linux は成功（`--help` も通る）。macOS は 4 回とも（`macos-latest` 3 回、`macos-15` 1 回）「The job was not acquired by Runner of type hosted」で 15 分後に失敗し、ジョブの中身まで進んでいない（2026-12-03 時点で未解決。GitHub 側の混雑か、アカウントの設定の可能性）。そのため release ジョブは `!cancelled()` にして、できた OS の分だけ付ける。
 - Linux 版は ubuntu-22.04 の Python（setup-python）を同梱するので **glibc 2.35 以上**が要る。Oracle Linux 9（glibc 2.34）では `GLIBC_2.35 not found` で起動しない（README に記載。古いシステムはソースから実行）。
 
 ### 6.1 POPDATA.PAK
