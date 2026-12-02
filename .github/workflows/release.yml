@@ -52,8 +52,9 @@ jobs:
           path: build/release/*
           if-no-files-found: error
 
+  # macOS のランナーが混んで build が失敗しても、できたものだけ付ける（失敗した OS はあとで再実行して gh release upload）
   release:
-    if: github.event_name == 'push'
+    if: ${{ !cancelled() && github.event_name == 'push' }}
     needs: build
     runs-on: ubuntu-latest
     permissions:

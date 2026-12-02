@@ -86,7 +86,7 @@ FONT = r'C:\Windows\Fonts\YuGothB.ttc'
 
 ### パッケージ（Windows / macOS / Linux）
 
-[リリースページ](https://github.com/setsuna-gamer/popn_daisyugou/releases)に、Python なしで動くパッケージがあります: Windows（x86-64、`.zip`）、macOS（Apple シリコン、`.tar.gz`）、Linux（x86-64、`.tar.gz`）。版のタグを push すると GitHub Actions（[.github/workflows/release.yml](.github/workflows/release.yml)）が作ります。展開したフォルダでターミナルを開き、以下のコマンドの `python -u tools/proto_stage3.py` を `.\popn_daisyugou.exe`（Windows）または `./popn_daisyugou`（macOS・Linux）に置き換えて実行してください。プログラムと同じ場所の `build`・`assets`・`categoryimage`・`fonts` フォルダを使います。ゲームのデータ・バナー画像・復号鍵は含まれていません。
+[リリースページ](https://github.com/setsuna-gamer/popn_daisyugou/releases)に、Python なしで動くパッケージがあります: Windows（x86-64、`.zip`）、macOS（Apple シリコン、`.tar.gz`）、Linux（x86-64、`.tar.gz`。glibc 2.35 以上が必要で、Ubuntu 22.04・Debian 12・Fedora 36・RHEL 10 以降など。古いシステムではソースコードから実行してください）。版のタグを push すると GitHub Actions（[.github/workflows/release.yml](.github/workflows/release.yml)）が作ります。展開したフォルダでターミナルを開き、以下のコマンドの `python -u tools/proto_stage3.py` を `.\popn_daisyugou.exe`（Windows）または `./popn_daisyugou`（macOS・Linux）に置き換えて実行してください。プログラムと同じ場所の `build`・`assets`・`categoryimage`・`fonts` フォルダを使います。ゲームのデータ・バナー画像・復号鍵は含まれていません。
 
 macOS で「開発元を確認できない」として止められたときは、`xattr -dr com.apple.quarantine <展開したフォルダ>` を一度実行してください。
 

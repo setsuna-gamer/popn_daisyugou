@@ -129,7 +129,7 @@ python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso buil
 
 ## 6. 現在の状況（2026-11-27 時点）
 
-- **配布物は GitHub Actions で作る**（2026-12-02〜、REPORT 4.68）: 版のタグ（例: `261203.1`）を push すると 3 つの OS 用が付く。リリースの説明を自分で書くときは、タグの push より前に `gh release create` しておく（ワークフローは既存のリリースにはファイルを足すだけ）。
+- **配布物は GitHub Actions で作る**（2026-12-02〜、REPORT 4.68）: 版のタグ（例: `261203.1`）を push すると 3 つの OS 用が付く。リリースの説明を自分で書くときは、タグの push より前に `gh release create` しておく（ワークフローは既存のリリースにはファイルを足すだけ）。macOS（arm64）のランナーは混んで割り当てられないことがある。失敗した OS は再実行してから `gh release upload` する。Linux 版は glibc 2.35 以上。
 - **最新リリース 261202.1**（2026-12-02、REPORT 4.67 まで）: 配布物の exe で 14+13 の HostFS ビルドが完了することを確認（全作品ビルドの ISO は未作成）。
 - **リリース 261201.1**: GitHub の setsuna-gamer/popn_daisyugou（公開）。配布物は `tools/build_release.py` の zip だけ（ISO・ゲームデータは公開しない）。exe の全作品ビルドの ISO は `build/popn14_mod_261201.1.iso`（6,622,074 セクタ、PCSX2 で起動〜プレイ開始を確認）。
 - **最新の HostFS ビルド（2026-12-01）**: `build/popn14_hostfs_anim25/`（REPORT 4.67 まで。全 968 曲。PCSX2 で起動・プレイ開始・キャラセレクト（上の文字表示なし）を確認。新しいバナー取得の結果は画面では未確認。ISO 版は未作成）。
