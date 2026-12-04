@@ -1251,7 +1251,7 @@ PS2（7〜14・BH）および PSP（PMP1・PMP2・DLC）はゲーム内レコー
 - 確認: Windows でパッケージを作り `--help` が動くこと。WSL（Oracle Linux 9、Python 3.12）で `requirements-release.txt` が入ること、フォントがないときに `require` で止まること、`fonts/` に Noto Sans JP を置くと 14+13 の HostFS ビルドが最後まで通ること。PyInstaller は WSL に `objdump`（binutils）がないため試していない（GitHub の Ubuntu には入っている）。macOS は手元にないため試していない。
 - Actions の初回（手動実行）: Windows・Linux は成功（`--help` も通る）。macOS は 4 回とも（`macos-latest` 3 回、`macos-15` 1 回）「The job was not acquired by Runner of type hosted」で 15 分後に失敗し、ジョブの中身まで進んでいない（2026-12-03 時点で未解決。GitHub 側の混雑か、アカウントの設定の可能性）。そのため release ジョブは `!cancelled()` にして、できた OS の分だけ付ける。
 - Linux 版は ubuntu-22.04 の Python（setup-python）を同梱するので **glibc 2.35 以上**が要る。Oracle Linux 9（glibc 2.34）では `GLIBC_2.35 not found` で起動しない（README に記載。古いシステムはソースから実行）。
-- macOS は arm64（`macos-latest` 3 回・`macos-15` 1 回）がすべて「ランナーが割り当てられない」で失敗したため、Intel の `macos-15-intel` に切り替えた。書庫は `macos-amd64`。Apple シリコンでは Rosetta 2 で動く。
+- macOS は arm64（`macos-latest` 3 回・`macos-15` 1 回）がすべて「ランナーが割り当てられない」で失敗したため、Intel の `macos-15-intel` に切り替えた。書庫は `macos-amd64`。手動実行で 3 OS とも成功（macOS は約 6 分、`--help` も通る）。Apple シリコンでの Rosetta 2 の動作は未確認。
 
 ### 6.1 POPDATA.PAK
 - 先頭は `u32 データ開始セクタ, u32 ファイル数`、続いて `(u32 セクタ, u32 バイト数)` × ファイル数 の目次です。
