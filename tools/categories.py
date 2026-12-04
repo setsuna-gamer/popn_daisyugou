@@ -614,7 +614,7 @@ def add_icons(subs, sdef, page_no, area, height, ncolors=80):
     for im in ims:
         strip.paste(im.convert('RGB'), (xx, 0)); xx += im.width
     q = strip.quantize(ncolors, method=Image.Quantize.MEDIANCUT)
-    qpal = q.getpalette()[:3 * ncolors]
+    qpal = (q.getpalette() + [0] * (3 * ncolors))[:3 * ncolors]      # 色が少ない絵ではパレットが短い
     for k, slot in enumerate(slots[:ncolors]):
         c = tuple(qpal[3 * k:3 * k + 3]) + (0x80,)
         page.pal[slot] = c
@@ -682,7 +682,7 @@ def place_icons(subs, sdef, page_no, spec, ncolors=80):
     for im in ims:
         strip.paste(im.convert('RGB'), (xx, 0)); xx += im.width
     q = strip.quantize(ncolors, method=Image.Quantize.MEDIANCUT)
-    qpal = q.getpalette()[:3 * ncolors]
+    qpal = (q.getpalette() + [0] * (3 * ncolors))[:3 * ncolors]      # 色が少ない絵ではパレットが短い
     for k, slot in enumerate(slots[:ncolors]):
         c = tuple(qpal[3 * k:3 * k + 3]) + (0x80,)
         page.pal[slot] = c

@@ -74,6 +74,7 @@ from popn_pmp2 import PMP2, DiscPMP2, vp_bank_to_wp02, at3_to_bgm14_pmp2, patch_
 from ps1char import assign_ps1_chars
 import unicodedata
 import hslabel as HL
+import rrandom as RRAND
 import charver as CV
 import songsprites as SS
 import genrefont as GF
@@ -1698,6 +1699,7 @@ def main():
     added = FX.add(elf, fo, ext, point, subs1, [s.comment for s in songs])
     new_entries[FX.SHEET] = subs1
     print('comment font: %d glyphs added' % len(added))
+    rr_sprites = RRAND.build(raw, read_entry, SpriteDef, new_entries)           # R-RANDOM の絵（シート 69 / 70）
     print('IMAGE entries: %d new' % len(ported))
     image_blob, new_itab = build_image(raw, new_entries, ported)
     o = ext.put(struct.pack('<%dI' % len(new_itab), *new_itab))
@@ -1999,7 +2001,7 @@ def main():
         song_bpms.append(song_bpms[k0 % DUMMY])
     bpm_tab_va = ext.va(ext.put(b''.join(struct.pack('<3H', *b) for b in song_bpms), 4))
     MOD.patch(elf, ext, fo, mod_cfg, mod_adj, bpm_tab_va, len(song_bpms), csel=(grid_ver_va, cver_list, chain_va, n_chars, buf, cver_first_va, csel_rep),
-              hs_labels=HL.build(raw, read_entry, SpriteDef, new_entries), slotmap=smap)
+              hs_labels=HL.build(raw, read_entry, SpriteDef, new_entries), slotmap=smap, rr_sprites=rr_sprites)
 
     # ---- HostFS: virtual disc code and its extent table in ext (before the heap start is fixed)
     if a.hostfs:                                       # SD files + IMAGE, SDP and the small files of the disc

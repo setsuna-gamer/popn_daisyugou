@@ -36,6 +36,7 @@ C_MAGIC, C_MODE, C_HS1, C_COOL, C_SCORE, C_BEAM, C_LANE, C_HS2, C_TARGET, C_GREA
     0, 1, 2, 3, 4, 5, 6, 7, 8, 0xc, 0x10, 0x14, 0x16, 0x18, 0x1a, 0x1b, 0x1c
 C_LANG = 0x1e                           # MOD の表示の言語（0 = 日本語、1 = 英語。以前のセーブでは未使用の 0）
 C_AUTOSAVE = 0x1d                       # 1 曲ごとのオートセーブ（0 = OFF。以前のセーブでは未使用の 0）
+C_RRAND = 0x1f                          # R-RANDOM（ビット 0 = 1P。ゲームのオプションは RANDOM 0x2000 のまま。以前のセーブでは 0）
 MAGIC = 0x53
 DEFAULTS = {C_MAGIC: MAGIC, C_MODE: 0, C_HS1: 10, C_COOL: 6, C_SCORE: 1, C_BEAM: 100, C_LANE: 100, C_HS2: 0, C_FS: 1, C_RETRY: 1}
 TARGET_DEFAULT = 600
@@ -108,6 +109,17 @@ SPEED2 = 0x174990                       # lui a0, 0x3ff3 (type >= 10 objects' sp
 SPEED2_DONE, SPEED2_BACK = 0x174a68, 0x174998
 LIFT_V1_SITES = (0x173960, 0x173b9c)    # lui v1, 0x152 (note Y origin = 338 << 16)
 LIFT_V0_SITES = (0x173fe8,)             # lui v0, 0x152
+# R-RANDOM（REPORT 4.69）: オプション語の 0xe000 = RANDOM 0x2000 / S-RANDOM 0x4000 / MIRROR 0x8000。
+# 1 人用のオプション画面の切り替え（逆 0x143390 / 順 0x143410）を OFF → RANDOM → R-RANDOM → MIRROR → S-RANDOM にする（ユーザー指定）。
+# 対戦（モード 0x1a533c1 == 3）は 0x1477e4 側の別の呼び出しなので純正のまま
+RAND_CYCLE_SITES = {0x1479d0: (0x143390, 4), 0x1479f0: (0x143410, 1)}        # 番地: (純正, 進める数 mod 5)
+PLAY_MODE, MODE_BATTLE = 0x1a533c1, 3
+# レーンの対応表 0x1aa3bf0（9 x s16）を混ぜる所: 9 ボタン 0x172a80、5 ボタン 0x1728b0（レーン 2..6）。乱数 0x17ba20(100)
+RAND_LANE9, RAND_LANE9_ORIG = 0x173098, 0x172a80
+RAND_LANE5, RAND_LANE5_ORIG = 0x1730ac, 0x1728b0
+RNG = 0x17ba20
+# オプションの絵: 0x148da8 `b 0x148dd8 ; ld a0, 0x1c0(t4)`（RANDOM の絵の指定 = (シート << 48) | 絵の番号）。s0 = プレイヤー
+RAND_DISP, RAND_DISP_BACK = 0x148da8, 0x148dd8
 LANE_X0, LANE_X1 = 131, 379             # play lane horizontal bounds (covers all 9 lanes incl. right white lane)
 Y_JUDGE = 338                           # native judge line Y (0x152)
 DRAW_LIST, LIFT_COVER_PRIO = 0x1a61330, 0x37
@@ -297,7 +309,7 @@ def _lane_words():
     return out
 
 
-def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_labels=None, slotmap=0):
+def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_labels=None, slotmap=0, rr_sprites=None):
     """cfg: VA of the CFG_SIZE settings bytes inside the save data; adj: VA of the judge-adjust byte.
     bpm_tab: optional VA of u16[bpm_count] table holding each song's main/max/min BPM.
     csel: optional (grid_ver_va, cver_list, chain_va, n_chars, csel_buf_va, cver_first_va, csel_rep_va) for green-button character version switching."""
@@ -340,6 +352,8 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
     hs_n = len(hs_labels or ())
     hs_opt = min(len(HL.OPT), hs_n)
     hs_tab = ext.va(ext.put(recs or bytes(HS_REC), 4))
+    # R-RANDOM: 状態 0 OFF、1 RANDOM、2 R-RANDOM、3 MIRROR、4 S-RANDOM -> オプション語のビット
+    rr_bits = ext.va(ext.put(struct.pack('<5I', 0, 0x2000, 0x2000, 0x8000, 0x4000), 4))
     title, info = (put_blob(TITLE), put_blob(TITLE_EN)), (put_blob(INFO), put_blob(INFO_EN))      # (日本語, 英語)
     footer = [(put_blob(t), put_blob(e)) for t, e in zip(FOOTER, FOOTER_EN)]
     fs_fast_b, fs_fast_n = blob('FAST', 15, FS_FONT)
@@ -842,6 +856,93 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('addiu', 't3', 't3', 1)
         L('hl_ret')
         a.op('jr', 'ra'); a.nop()
+
+        # ---- R-RANDOM（REPORT 4.69）
+        # 切り替え: a0 = オプション語 -> v0。t9 = 進める数（1 = 順、4 = 逆）。R-RANDOM は cfg の C_RRAND のビット 0
+        for k_, (site, (orig, step)) in enumerate(sorted(RAND_CYCLE_SITES.items())):
+            L('rr_cyc%d' % k_)
+            a.op('beq', 'zero', 'zero', 'rc_go'); a.op('addiu', 't9', 'zero', step)
+        L('rc_go')
+        a.li('t2', cfg); a.op('lbu', 't3', C_RRAND, 't2'); a.op('andi', 't3', 't3', 1)
+        a.op('andi', 't1', 'a0', 0x2000)
+        a.op('beq', 't1', 'zero', 'rc_n2'); a.nop()
+        a.op('beq', 'zero', 'zero', 'rc_next'); a.op('addiu', 't0', 't3', 1)          # 1 RANDOM / 2 R-RANDOM
+        L('rc_n2')
+        a.op('andi', 't1', 'a0', 0x8000)
+        a.op('bne', 't1', 'zero', 'rc_next'); a.op('addiu', 't0', 'zero', 3)
+        a.op('andi', 't1', 'a0', 0x4000)
+        a.op('bne', 't1', 'zero', 'rc_next'); a.op('addiu', 't0', 'zero', 4)
+        a.move('t0', 'zero')
+        L('rc_next')
+        a.op('addu', 't0', 't0', 't9'); a.op('slti', 't1', 't0', 5)
+        a.op('bne', 't1', 'zero', 'rc_set'); a.nop()
+        a.op('addiu', 't0', 't0', -5)
+        L('rc_set')
+        a.li('t1', rr_bits); a.op('sll', 't4', 't0', 2); a.op('addu', 't1', 't1', 't4'); a.op('lw', 't1', 0, 't1')
+        a.op('andi', 't4', 'a0', 0xe000); a.op('xor', 'v0', 'a0', 't4'); a.op('or', 'v0', 'v0', 't1')
+        a.op('xori', 't1', 't0', 2); a.op('sltiu', 't1', 't1', 1)
+        a.op('lbu', 't3', C_RRAND, 't2'); a.op('andi', 't3', 't3', 0xfe); a.op('or', 't3', 't3', 't1')
+        a.op('sb', 't3', C_RRAND, 't2')
+        a.op('jr', 'ra'); a.nop()
+
+        # レーン: RANDOM（0x2000）で R-RANDOM のときだけ、表を混ぜる代わりに、元の並びか左右反転した並びを回す（2n-1 通り）。
+        # それ以外は純正へ（a0 = 表、a1 = 比べる表、ra はそのまま）
+        for nm, n_, base_, orig in (('rr_lane9', 9, 0, RAND_LANE9_ORIG), ('rr_lane5', 5, 2, RAND_LANE5_ORIG)):
+            L(nm)
+            a.li('t8', orig); a.op('addiu', 't9', 'zero', n_)
+            a.op('beq', 'zero', 'zero', 'rl_go'); a.op('addiu', 't7', 'zero', base_)
+        L('rl_go')
+        a.li('t0', OPT_WORD); a.op('lw', 't0', 0, 't0'); a.op('andi', 't0', 't0', 0x2000)
+        a.op('beq', 't0', 'zero', 'rl_nat'); a.nop()
+        a.li('t0', cfg); a.op('lbu', 't0', C_RRAND, 't0'); a.op('andi', 't0', 't0', 1)
+        a.op('beq', 't0', 'zero', 'rl_nat'); a.nop()
+        a.op('addiu', 'sp', 'sp', -48)
+        a.op('sd', 'ra', 0, 'sp'); a.op('sd', 'a0', 8, 'sp'); a.op('sd', 't9', 16, 'sp'); a.op('sd', 't7', 24, 'sp')
+        a.op('jal', RNG); a.op('addiu', 'a0', 'zero', 100)
+        a.op('ld', 'ra', 0, 'sp'); a.op('ld', 'a0', 8, 'sp'); a.op('ld', 't9', 16, 'sp'); a.op('ld', 't7', 24, 'sp')
+        a.op('addiu', 'sp', 'sp', 48)
+        # 2n-1 通り（元の並びを 1..n-1 ずらす、または左右反転を 0..n-1 ずらす。元の並びそのものは除く）から 1 つ
+        a.op('andi', 'v0', 'v0', 0xffff); a.op('sll', 't0', 't9', 1); a.op('addiu', 't0', 't0', -1)
+        a.op('divu', 'v0', 't0'); a.op('mfhi', 't1')
+        a.op('addiu', 't0', 't9', -1)                                                     # t0 = n-1
+        a.op('slt', 't5', 't1', 't0'); a.op('xori', 't5', 't5', 1)                         # t5 = 1: 反転
+        a.op('subu', 't6', 't1', 't0'); a.op('addiu', 't1', 't1', 1)
+        a.op('movn', 't1', 't6', 't5')                                                    # t1 = k
+        a.move('t2', 'zero')
+        L('rl_loop')
+        a.move('t3', 't2')
+        a.op('beq', 't5', 'zero', 'rl_nm'); a.nop()
+        a.op('subu', 't3', 't0', 't2')                                                    # 反転: n-1-i
+        L('rl_nm')
+        a.op('addu', 't3', 't3', 't1'); a.op('slt', 't4', 't3', 't9')
+        a.op('bne', 't4', 'zero', 'rl_ok'); a.nop()
+        a.op('subu', 't3', 't3', 't9')
+        L('rl_ok')
+        a.op('addu', 't3', 't3', 't7')                                                    # 表[base + i] = base + (i または n-1-i + k) mod n
+        a.op('addu', 't4', 't2', 't7'); a.op('sll', 't4', 't4', 1); a.op('addu', 't4', 't4', 'a0')
+        a.op('sh', 't3', 0, 't4')
+        a.op('addiu', 't2', 't2', 1); a.op('slt', 't4', 't2', 't9')
+        a.op('bne', 't4', 'zero', 'rl_loop'); a.nop()
+        a.op('jr', 'ra'); a.nop()
+        L('rl_nat')
+        a.op('jr', 't8'); a.nop()
+
+        # 絵: 遅延スロットで a0 = RANDOM の絵の指定。1P・対戦でない・R-RANDOM なら同じシートの R-RANDOM の絵にする
+        # （v1 / at はこの後で使われない）
+        L('rr_disp')
+        a.op('bne', 's0', 'zero', 'rd_ret'); a.nop()
+        a.li('v1', PLAY_MODE); a.op('lbu', 'v1', 0, 'v1'); a.op('xori', 'v1', 'v1', MODE_BATTLE)
+        a.op('beq', 'v1', 'zero', 'rd_ret'); a.nop()
+        a.li('v1', cfg); a.op('lbu', 'v1', C_RRAND, 'v1'); a.op('andi', 'v1', 'v1', 1)
+        a.op('beq', 'v1', 'zero', 'rd_ret'); a.nop()
+        a.op('dsrl32', 'v1', 'a0', 16)                                                    # シート
+        for k_, (sheet, idx) in enumerate(sorted((rr_sprites or {}).items())):
+            a.op('addiu', 'at', 'zero', sheet)
+            a.op('bne', 'v1', 'at', 'rd_s%d' % k_); a.nop()
+            a.op('dsll32', 'v1', 'v1', 16); a.op('beq', 'zero', 'zero', 'rd_ret'); a.op('ori', 'a0', 'v1', idx)
+            L('rd_s%d' % k_)
+        L('rd_ret')
+        a.op('j', RAND_DISP_BACK); a.nop()
 
         # ---- fsresult: リザルト画面の下に「FAST n」「SLOW n」（色は判定位置の FAST / SLOW 表示と同じ）
         L('fsresult')
@@ -1931,6 +2032,13 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         for va in CSEL_FIND_SITES:
             _put(elf, fo, va, jal_word(A('csel_find')), jal_word(CSEL_RESET_CUR))
     _put(elf, fo, LANE_HOOK, j_word(A('lane')), 0xae4000fc)
+    # R-RANDOM（REPORT 4.69）
+    for k_, (site, (orig, _)) in enumerate(sorted(RAND_CYCLE_SITES.items())):
+        _put(elf, fo, site, jal_word(A('rr_cyc%d' % k_)), jal_word(orig))
+    _put(elf, fo, RAND_LANE9, jal_word(A('rr_lane9')), jal_word(RAND_LANE9_ORIG))
+    _put(elf, fo, RAND_LANE5, jal_word(A('rr_lane5')), jal_word(RAND_LANE5_ORIG))
+    if rr_sprites:
+        _put(elf, fo, RAND_DISP, j_word(A('rr_disp')), 0x1000000b)        # b 0x148dd8（遅延スロットの ld はそのまま）
     for va, new_w, old_w in PROG_PATCHES:
         _put(elf, fo, va, new_w, old_w)
     print('mod: code %#x (%d bytes), settings %#x, packet %#x (%d qwords, %d text rects)' %

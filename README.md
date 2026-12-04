@@ -16,6 +16,7 @@ Python tools that take pop'n music 14 FEVER! (PS2, SLPM-66742) as a base and add
 - **Categories by game** (1-3 to 20), plus TV ANIME, CS, BEMANI and more
 - **Characters and backgrounds** converted to pop'n 14's format. PS1 and PSP characters keep the animations of their original games, and three characters (from pop'n 8 and portable 2) play as movies during their songs as in the originals
 - **Character select** organized by the version each costume debuted in: green filters by version, yellow switches to other costumes of the same character. Costumes that no song uses (Mary, the KING and others) are selectable too, and costumes that differ only in their portrait are listed separately under the game that portrait is from
+- **R-RANDOM** (shifts the lanes while keeping their order) added to the option screen
 - **Hi-speed in 0.1 steps** (x1.0 to x10.0), with the actual value shown during play
 - **Arcade charts** restored for songs from portable / portable 2 where available
 - **Everything unlocked** by default (EX charts, ee'MALL, hidden songs)
@@ -225,6 +226,7 @@ Press pop'n buttons **2+4+6** together on music select. The menu is in Japanese 
 - **Hi-speed**: on the option screen, left/right blue changes hi-speed in 0.1 steps (x1.0 to x10.0, wrapping around). Hold to repeat. The original OFF (actually x1.2) is gone.
 - **LIFT**: notes, judgment text, combo, FAST/SLOW, bombs and key beams move together with the judgment line.
 - **FAST/SLOW**: when the display is on, the counts for the song also appear at the bottom right of the result screen.
+- **R-RANDOM**: the random setting on the option screen cycles OFF → RANDOM → R-RANDOM → MIRROR → S-RANDOM (the other button goes backwards). R-RANDOM keeps the order of the lanes, as is or mirrored, and shifts them sideways by a random amount for each song (lanes that go past the edge wrap around; 5-button charts rotate within their 5 lanes; the original layout itself never comes up). Not available in battle play. The result screen and other places still show RANDOM.
 - **Autosave after each song**: saves behind the result screen, if the game's own autosave is also on.
 - **Quick retry**: hold one of 1/3/5/7/9 and one of 2/4/6/8, then press START during play. On the result screen, hold the same two kinds of buttons to go back to the option screen (only in modes that have an option screen before the song; not in ENJOY mode).
 
