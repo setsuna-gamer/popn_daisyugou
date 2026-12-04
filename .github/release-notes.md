@@ -1,4 +1,4 @@
-Packages of the pop'n music 14 all-in-one builder for Windows, macOS (Apple silicon) and Linux (x86-64, glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora 36, RHEL 10 or later). They run without Python. **No game data, banner images or decryption keys are included**; you need images dumped from games you own.
+Packages of the pop'n music 14 all-in-one builder for Windows, macOS (Intel; also runs on Apple silicon through Rosetta 2) and Linux (x86-64, glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora 36, RHEL 10 or later). They run without Python. **No game data, banner images or decryption keys are included**; you need images dumped from games you own.
 
 **Tested only in PCSX2 (128 MB RAM mode). Real PS2 hardware is not recommended or supported.** Use at your own risk; no support is provided. This project is not affiliated with Konami or Sony Interactive Entertainment.
 
@@ -8,7 +8,7 @@ Packages of the pop'n music 14 all-in-one builder for Windows, macOS (Apple sili
 
 ---
 
-pop'n music 14 全部入りビルダーの Windows・macOS（Apple シリコン）・Linux（x86-64、glibc 2.35 以上: Ubuntu 22.04・Debian 12・Fedora 36・RHEL 10 以降）用パッケージです（Python 不要）。**ゲームのデータ・バナー画像・復号鍵は含まれません。** 自分で所有するゲームから吸い出したイメージが必要です。
+pop'n music 14 全部入りビルダーの Windows・macOS（Intel。Apple シリコンでも Rosetta 2 で動きます）・Linux（x86-64、glibc 2.35 以上: Ubuntu 22.04・Debian 12・Fedora 36・RHEL 10 以降）用パッケージです（Python 不要）。**ゲームのデータ・バナー画像・復号鍵は含まれません。** 自分で所有するゲームから吸い出したイメージが必要です。
 
 **動作確認は PCSX2（128MB RAM モード）だけで行っています。PS2 実機での使用は非推奨で、サポート対象外です。** 自己責任でご利用ください。お問い合わせは受け付けていません。コナミおよびソニー・インタラクティブエンタテインメントとは関係ありません。
 

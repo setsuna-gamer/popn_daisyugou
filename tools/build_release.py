@@ -49,7 +49,7 @@ def licenses(dst, ver):
 
 
 def target():
-    """書庫の名前に付ける OS と CPU（例: windows-amd64, macos-arm64, linux-amd64）、と書庫の形式"""
+    """書庫の名前に付ける OS と CPU（例: windows-amd64, macos-amd64, linux-amd64）、と書庫の形式"""
     osn = {'win32': 'windows', 'darwin': 'macos'}.get(sys.platform, sys.platform.rstrip('0123456789'))
     cpu = platform.machine().lower()
     cpu = {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(cpu, cpu)

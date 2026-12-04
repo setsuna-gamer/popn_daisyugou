@@ -86,7 +86,7 @@ FONT = r'C:\Windows\Fonts\YuGothB.ttc'
 
 ### 패키지(Windows / macOS / Linux)
 
-[릴리스 페이지](https://github.com/setsuna-gamer/popn_daisyugou/releases)에 Python 없이 실행되는 패키지가 있습니다: Windows(x86-64, `.zip`), macOS(Apple 실리콘, `.tar.gz`), Linux(x86-64, `.tar.gz`. glibc 2.35 이상이 필요하며 Ubuntu 22.04, Debian 12, Fedora 36, RHEL 10 이후 등. 오래된 시스템에서는 소스 코드에서 실행하세요). 버전 태그를 push하면 GitHub Actions([.github/workflows/release.yml](.github/workflows/release.yml))가 만듭니다. 압축을 푼 폴더에서 터미널을 열고, 아래 명령의 `python -u tools/proto_stage3.py`를 `.\popn_daisyugou.exe`(Windows) 또는 `./popn_daisyugou`(macOS, Linux)로 바꿔 실행하세요. 프로그램과 같은 위치의 `build`, `assets`, `categoryimage`, `fonts` 폴더를 사용합니다. 게임 데이터, 배너 이미지, 복호화 키는 들어 있지 않습니다.
+[릴리스 페이지](https://github.com/setsuna-gamer/popn_daisyugou/releases)에 Python 없이 실행되는 패키지가 있습니다: Windows(x86-64, `.zip`), macOS(Intel, `.tar.gz`. Apple 실리콘에서도 Rosetta 2로 실행됩니다), Linux(x86-64, `.tar.gz`. glibc 2.35 이상이 필요하며 Ubuntu 22.04, Debian 12, Fedora 36, RHEL 10 이후 등. 오래된 시스템에서는 소스 코드에서 실행하세요). 버전 태그를 push하면 GitHub Actions([.github/workflows/release.yml](.github/workflows/release.yml))가 만듭니다. 압축을 푼 폴더에서 터미널을 열고, 아래 명령의 `python -u tools/proto_stage3.py`를 `.\popn_daisyugou.exe`(Windows) 또는 `./popn_daisyugou`(macOS, Linux)로 바꿔 실행하세요. 프로그램과 같은 위치의 `build`, `assets`, `categoryimage`, `fonts` 폴더를 사용합니다. 게임 데이터, 배너 이미지, 복호화 키는 들어 있지 않습니다.
 
 macOS에서 '확인되지 않은 개발자'라는 이유로 실행이 막히면 `xattr -dr com.apple.quarantine <압축을 푼 폴더>`를 한 번 실행하세요.
 
