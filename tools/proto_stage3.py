@@ -1699,7 +1699,7 @@ def main():
     added = FX.add(elf, fo, ext, point, subs1, [s.comment for s in songs])
     new_entries[FX.SHEET] = subs1
     print('comment font: %d glyphs added' % len(added))
-    rr_sprites = RRAND.build(raw, read_entry, SpriteDef, new_entries)           # R-RANDOM の絵（シート 69 / 70）
+    rr_sprites = RRAND.build(raw, read_entry, SpriteDef, new_entries)           # R-RANDOM の絵（シート 69 / 70 / 642 / 634）
     print('IMAGE entries: %d new' % len(ported))
     image_blob, new_itab = build_image(raw, new_entries, ported)
     o = ext.put(struct.pack('<%dI' % len(new_itab), *new_itab))

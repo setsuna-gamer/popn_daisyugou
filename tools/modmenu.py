@@ -120,6 +120,10 @@ RAND_LANE5, RAND_LANE5_ORIG = 0x1730ac, 0x1728b0
 RNG = 0x17ba20
 # オプションの絵: 0x148da8 `b 0x148dd8 ; ld a0, 0x1c0(t4)`（RANDOM の絵の指定 = (シート << 48) | 絵の番号）。s0 = プレイヤー
 RAND_DISP, RAND_DISP_BACK = 0x148da8, 0x148dd8
+# プレイ画面の右下（1P のオプション語だけを見る）: RAN / MIR / S-RAN の絵の指定を表から読む所。
+# シート: (`b 戻り先` の番地, 戻り先, 元の命令, 絵の指定が入るレジスタ（遅延スロットの ld）, RAN の絵の番号)
+RAND_HUD = {642: (0x167ef0, 0x168018, 0x10000049, 'a1', 72),     # 表 0x22b710
+            634: (0x166e84, 0x167690, 0x10000202, 't0', 112)}    # 表 0x22b820
 LANE_X0, LANE_X1 = 131, 379             # play lane horizontal bounds (covers all 9 lanes incl. right white lane)
 Y_JUDGE = 338                           # native judge line Y (0x152)
 DRAW_LIST, LIFT_COVER_PRIO = 0x1a61330, 0x37
@@ -937,12 +941,31 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('beq', 'v1', 'zero', 'rd_ret'); a.nop()
         a.op('dsrl32', 'v1', 'a0', 16)                                                    # シート
         for k_, (sheet, idx) in enumerate(sorted((rr_sprites or {}).items())):
+            if sheet in RAND_HUD:
+                continue
             a.op('addiu', 'at', 'zero', sheet)
             a.op('bne', 'v1', 'at', 'rd_s%d' % k_); a.nop()
             a.op('dsll32', 'v1', 'v1', 16); a.op('beq', 'zero', 'zero', 'rd_ret'); a.op('ori', 'a0', 'v1', idx)
             L('rd_s%d' % k_)
         L('rd_ret')
         a.op('j', RAND_DISP_BACK); a.nop()
+
+        # プレイ画面の右下: 遅延スロットで reg = 絵の指定。RAN の絵で、対戦でなく R-RANDOM なら R-RAN の絵にする
+        # （戻り先ですぐ v1 を書き換えるので v1 / at を使う）
+        for sheet, (site, back, _, reg, ran) in sorted(RAND_HUD.items()):
+            if sheet not in (rr_sprites or {}):
+                continue
+            L('rr_hud%d' % sheet)
+            a.li('v1', PLAY_MODE); a.op('lbu', 'v1', 0, 'v1'); a.op('xori', 'v1', 'v1', MODE_BATTLE)
+            a.op('beq', 'v1', 'zero', 'rh_ret%d' % sheet); a.nop()
+            a.li('v1', cfg); a.op('lbu', 'v1', C_RRAND, 'v1'); a.op('andi', 'v1', 'v1', 1)
+            a.op('beq', 'v1', 'zero', 'rh_ret%d' % sheet); a.nop()
+            a.op('addiu', 'at', 'zero', sheet); a.op('dsll32', 'at', 'at', 16)
+            a.op('ori', 'v1', 'at', ran)
+            a.op('bne', 'v1', reg, 'rh_ret%d' % sheet); a.nop()
+            a.op('ori', reg, 'at', rr_sprites[sheet])
+            L('rh_ret%d' % sheet)
+            a.op('j', back); a.nop()
 
         # ---- fsresult: リザルト画面の下に「FAST n」「SLOW n」（色は判定位置の FAST / SLOW 表示と同じ）
         L('fsresult')
@@ -2039,6 +2062,9 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
     _put(elf, fo, RAND_LANE5, jal_word(A('rr_lane5')), jal_word(RAND_LANE5_ORIG))
     if rr_sprites:
         _put(elf, fo, RAND_DISP, j_word(A('rr_disp')), 0x1000000b)        # b 0x148dd8（遅延スロットの ld はそのまま）
+        for sheet, (site, _, orig, _, _) in RAND_HUD.items():
+            if sheet in rr_sprites:
+                _put(elf, fo, site, j_word(A('rr_hud%d' % sheet)), orig)    # 遅延スロットの ld はそのまま
     for va, new_w, old_w in PROG_PATCHES:
         _put(elf, fo, va, new_w, old_w)
     print('mod: code %#x (%d bytes), settings %#x, packet %#x (%d qwords, %d text rects)' %

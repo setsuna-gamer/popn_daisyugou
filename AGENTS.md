@@ -1,6 +1,6 @@
 # AGENTS.md — pop'n music 家庭用 全曲統合（pop'n 14 ベース）引き継ぎ書
 
-最終更新: 2026-12-04（4.69）
+最終更新: 2026-12-05（4.69）
 
 このファイルは、後から作業するエージェント向けの手引きです。技術的な詳細（各作品のデータ形式、アドレス、解析の経緯）は [REPORT.md](REPORT.md) にあります。まずこのファイル、次に REPORT.md の該当節を読んでください。
 
@@ -42,7 +42,7 @@ PS2 版 pop'n music 14 FEVER!（SLPM-66742）の ISO を Python スクリプト�
    - **15 以降のバージョンアイコンは各作品のタイトルロゴ**（カテゴリ画像ではない。`categories.version_logo`: `categoryimage/logo/<n>.png` 優先、無ければ Web）をシート 6 の既存ページの空きに置いて表示する（ページを足すと VRAM で立ち絵に上書きされる）。
 10. **MOD メニュー・プレイ機能（`modmenu.py`）**:
     - デフォルトは **キービーム 100%・レーン明度 100%・タイミング調整 0**。
-    - **R-RANDOM**: オプション画面のランダムは OFF → RANDOM → R-RANDOM → MIRROR → S-RANDOM の順（ユーザー指定。逆送りは逆順）。R-RANDOM は表を混ぜずに、元の並び（1〜n−1 ずらす）か左右反転した並び（0〜n−1 ずらす）を半々に近い確率で選ぶ（ユーザー指定）。状態は cfg の `C_RRAND`、ゲームには RANDOM として見える。対戦では純正のまま（REPORT 4.69）。
+    - **R-RANDOM**: オプション画面のランダムは OFF → RANDOM → R-RANDOM → MIRROR → S-RANDOM の順（ユーザー指定。逆送りは逆順）。R-RANDOM は表を混ぜずに、元の並び（1〜n−1 ずらす）か左右反転した並び（0〜n−1 ずらす）を半々に近い確率で選ぶ（ユーザー指定）。状態は cfg の `C_RRAND`、ゲームには RANDOM として見える。プレイ画面右下の表記は R-RAN（ユーザー指定）。対戦では純正のまま（REPORT 4.69）。
     - `SUDDEN+`（`-270..+90`、プレイ中 SELECT 着脱）、`LIFT`（`-200..0`、ボム位置連動）、`ROOF`（`0..400`、曲名の帯の下 y=30 から）、1 曲ごとのオートセーブ（既定 OFF、ゲームのオートセーブ ON 時のみ、リザルト画面の裏で保存画面なし）、リザルトに FAST / SLOW の回数、`FAST/SLOW`（各レーン判定文字上・同フェード）、`プログレッシブ表示`、自動ハイスピード（MAX/MIN/最長 BPM 選択＋純正風フォント `HI-SPEED x` 表示）、クイックリトライ（`1/3/5/7/9` + `2/4/6/8` + START で中断、リザルトでは同じ同時押しでオプション画面へ、ON/OFF 可能）、フリーモード COOL 判定記憶、mod メニュー操作中の選曲画面入力遮断。
 11. **配布対応（ローカル優先＋Web/自動生成フォールバック）**:
     - カテゴリアイコンはローカル `categoryimage/cropped/native/*.png` 優先、未配置時は Web ロゴ取得（8〜13・15〜20・BEMANI）または自動生成（1〜7・CS）。
@@ -99,7 +99,7 @@ python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso buil
 | previewmix.py | キー音入りプレビューの生成 |
 | adpcm.py | PS-ADPCM のデコード・エンコード・リサンプル |
 | popn_pmp.py / songs_pmp.py | pop'n music portable（PSP、AC15 譜面復元・`PPHD`・ATRAC3+・キャラアニメ変換） |
-| rrandom.py | R-RANDOM の絵（純正の S-RANDOM の S を R に置き換え、シート 69 / 70 の空きに置く。REPORT 4.69） |
+| rrandom.py | R-RANDOM の絵（純正の S-RANDOM / S-RAN の S を R に置き換え、オプション画面のシート 69 / 70 とプレイ画面右下のシート 642 / 634 の空きに置く。REPORT 4.69） |
 | hslabel.py | ハイスピードの値の絵（オプション画面・プレイ画面）を純正の字形から作る（REPORT 4.49） |
 | charver.py | キャラの初出（衣装ごと）・同名キャラのまとまり・各作品のキャラセレクトの並び（REPORT 4.48） |
 | psplayer.py | PMP1 / PMP2 のキャラアニメ（層・キーフレーム）を pop'n 14 の本体シートへ移す（REPORT 4.47） |
@@ -132,7 +132,7 @@ python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso buil
 ## 6. 現在の状況（2026-11-27 時点）
 
 - **配布物は GitHub Actions で作る**（2026-12-02〜、REPORT 4.68）: 版のタグ（例: `261203.1`）を push すると 3 つの OS 用が付く。リリースの説明を自分で書くときは、タグの push より前に `gh release create` しておく（ワークフローは既存のリリースにはファイルを足すだけ）。macOS は Intel のランナー（`macos-15-intel`）で作る（arm64 は混んでいて 4 回とも割り当てられなかった）。失敗した OS は再実行してから `gh release upload` する。Linux 版は glibc 2.35 以上。
-- **最新の HostFS ビルド（2026-12-04）**: `build/popn14_hostfs_rr/`（REPORT 4.69 の R-RANDOM 入り。全 968 曲。PCSX2 では未確認）。
+- **最新の HostFS ビルド（2026-12-05）**: `build/popn14_hostfs_rr/`（REPORT 4.69 の R-RANDOM とプレイ画面右下の R-RAN 入り。全 968 曲。PCSX2 でレーンの表が元の並び・左右反転の両方になることを確認。R-RAN の表示は未確認）。
 - **最新リリース 261204.1**（2026-12-04、REPORT 4.68 まで）: GitHub Actions で作った最初のリリース（Windows・macOS（Intel）・Linux）。ゲームのビルド内容は 261202.1 と同じ。
 - **リリース 261202.1**（2026-12-02、REPORT 4.67 まで）: 配布物の exe で 14+13 の HostFS ビルドが完了することを確認（全作品ビルドの ISO は未作成）。
 - **リリース 261201.1**: GitHub の setsuna-gamer/popn_daisyugou（公開）。配布物は `tools/build_release.py` の zip だけ（ISO・ゲームデータは公開しない）。exe の全作品ビルドの ISO は `build/popn14_mod_261201.1.iso`（6,622,074 セクタ、PCSX2 で起動〜プレイ開始を確認）。
