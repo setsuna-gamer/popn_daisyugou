@@ -1,6 +1,6 @@
 # AGENTS.md — pop'n music 家庭用 全曲統合（pop'n 14 ベース）引き継ぎ書
 
-最終更新: 2026-12-05（4.70）
+最終更新: 2026-12-05（4.71）
 
 このファイルは、後から作業するエージェント向けの手引きです。技術的な詳細（各作品のデータ形式、アドレス、解析の経緯）は [REPORT.md](REPORT.md) にあります。まずこのファイル、次に REPORT.md の該当節を読んでください。
 
@@ -132,8 +132,9 @@ python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso buil
 ## 6. 現在の状況（2026-11-27 時点）
 
 - **配布物は GitHub Actions で作る**（2026-12-02〜、REPORT 4.68）: 版のタグ（例: `261203.1`）を push すると 3 つの OS 用が付く。リリースの説明を自分で書くときは、タグの push より前に `gh release create` しておく（ワークフローは既存のリリースにはファイルを足すだけ）。macOS は Intel のランナー（`macos-15-intel`）で作る（arm64 は混んでいて 4 回とも割り当てられなかった）。失敗した OS は再実行してから `gh release upload` する。Linux 版は glibc 2.35 以上。
-- **最新の HostFS ビルド（2026-12-05）**: `build/popn14_hostfs_rr/`（REPORT 4.69 の R-RANDOM とプレイ画面右下の R-RAN 入り。全 968 曲。PCSX2 でレーンの表が元の並び・左右反転の両方になることを確認。R-RAN の表示は未確認）。
-- **最新リリース 261205.1**（2026-12-05、REPORT 4.70 まで）: R-RANDOM（オプション画面・プレイ画面右下の R-RAN）と SUDDEN+ / ROOF の 328 基準入り。GitHub Actions で 3 つの OS 用を作成（SUDDEN+ / ROOF の修正を入れるため、タグを 23eb6f9 に付け替えてファイルを差し替えた）。
+- **最新の HostFS ビルド（2026-12-05）**: `build/popn14_hostfs_ks/`（REPORT 4.71 の PMP1 / PMP2 キー音の切り替え修正入り。全 968 曲。PCSX2 では未確認）。
+- **1 つ前の HostFS ビルド（2026-12-05）**: `build/popn14_hostfs_rr/`（REPORT 4.69 の R-RANDOM とプレイ画面右下の R-RAN 入り。全 968 曲。PCSX2 でレーンの表が元の並び・左右反転の両方になることを確認。R-RAN の表示は未確認）。
+- **最新リリース 261205.1**（2026-12-05、REPORT 4.71 まで）: R-RANDOM（オプション画面・プレイ画面右下の R-RAN）、SUDDEN+ / ROOF の 328 基準、PMP1 / PMP2 のキー音の切り替え修正入り。GitHub Actions で 3 つの OS 用を作成（SUDDEN+ / ROOF の修正と 4.71 のキー音の修正を入れるため、タグを 2 回付け替えてファイルを差し替えた）。
 - **リリース 261204.1**（2026-12-04、REPORT 4.68 まで）: GitHub Actions で作った最初のリリース（Windows・macOS（Intel）・Linux）。ゲームのビルド内容は 261202.1 と同じ。
 - **リリース 261202.1**（2026-12-02、REPORT 4.67 まで）: 配布物の exe で 14+13 の HostFS ビルドが完了することを確認（全作品ビルドの ISO は未作成）。
 - **リリース 261201.1**: GitHub の setsuna-gamer/popn_daisyugou（公開）。配布物は `tools/build_release.py` の zip だけ（ISO・ゲームデータは公開しない）。exe の全作品ビルドの ISO は `build/popn14_mod_261201.1.iso`（6,622,074 セクタ、PCSX2 で起動〜プレイ開始を確認）。
@@ -183,6 +184,7 @@ python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso buil
 - デフォルトキャラはキャラ番号でセーブされる。キャラを増減すると番号がずれ、保存済みの設定は別のキャラになる（選び直しが必要）。
 - 選曲の黄ボタン: 単押し（離したとき）で 1 レベル / 1 文字ずつ、長押しは純正どおり（レベル 5 ごと / 五十音の行）、左右同時で譜面切り替え（REPORT 4.52）。
 - キャラセレクトには担当曲のない衣装も入れる（`charver.EXTRA_BH` / `EXTRA_PS2` など、REPORT 4.55）。自動の重複判定をしないもの = `CURATED`。
+- キー音の切り替え（譜面の種別 2）は、ノーツより前に置くこと（同じレーンの前のノーツとの中間）。ノーツと同じ時刻に置くと、早めに叩いたときに前の音が鳴る（PMP1 / PMP2 の `reconstruct_ac_chart`、REPORT 4.71）。
 - バンクの音量（+8 / +9）が 0 だとキー音が鳴らない。曲表の音量欄は、譜面のない難易度や CS 曲では 0 のことがある（REPORT 4.51）。
 - キャラの初出（`charver.py`）: 9〜13 の記録のビットは、その作品番号までしか作品を表さない。新しいキャラを足して表示が違うときは `charver.VER` に書く（REPORT 4.48）。
 - バナーの Web 取得は「曲名もジャンル名も一致したページ」だけを使う。見つからないときに条件を緩めず、表記差は `remybanners._GENRE_ALIAS` / `_GENRE_FOLD` に足すこと。

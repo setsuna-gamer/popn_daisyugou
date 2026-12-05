@@ -35,6 +35,7 @@ AC_CHART_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'a
 HEADER14 = [(0, 15, 5, 1028)] + [(0, 15, 8, v) for v in (118, 4218, 8318, 12420, 16520, 20620)]
 BANK_TONES, BANK_DIR = 0x10, 0x8000
 AT3_EXTRA_TRIM = 340                           # empirical lead-in beyond RIFF fact_delay (total 2388 samples)
+KEY_LEAD = 300                                 # レーンの最初のキー音の切り替えをノーツの何 ms 前に置くか（reconstruct_ac_chart）
 
 
 def dec_shade(src):
@@ -596,12 +597,17 @@ def reconstruct_ac_chart(psp_evs, ac_obj):
         final_notes.append((t, ln, snd))
     final_notes.sort()
 
-    lane_cur, note_evs = {}, []
+    # キー音の切り替え（種別 2）はノーツより前に置く。ノーツと同じ時刻だと、早めに叩いたときに前の音が鳴る。
+    # PSP の譜面と同じく、同じレーンの前のノーツとの中間に置く（前のノーツがなければ KEY_LEAD ms 前）。
+    lane_cur, lane_prev, note_evs = {}, {}, []
     for t, ln, snd in final_notes:
         if snd != lane_cur.get(ln):
-            note_evs.append((t, ln, 2, snd))
+            p = lane_prev.get(ln)
+            t2 = t - (t - p) // 2 if p is not None else max(0, t - KEY_LEAD)
+            note_evs.append((t2, ln, 2, snd))
             lane_cur[ln] = snd
         note_evs.append((t, ln, 1, 0))
+        lane_prev[ln] = t
 
     def ev_prio(e):
         ty = e[2]
