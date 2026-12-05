@@ -209,9 +209,9 @@ PCSX2 は ISO 版とは別のゲームとして扱うので、ISO 版に付け�
 |---|---|
 | ハイスピード | オプション画面の値 / 自動（メイン BPM・MAX BPM・MIN BPM） |
 | 自動の目標値（BPM×倍率） | 100〜2000 |
-| SUDDEN+（プレイ中に SELECT で着脱） | OFF、-270〜+90 |
+| SUDDEN+（プレイ中に SELECT で着脱） | OFF、-200〜+90 |
 | LIFT | -200〜0 |
-| ROOF | 0〜400 |
+| ROOF | 0〜340 |
 | FAST/SLOW 表示 | OFF / GREAT 以下 / COOL 含む |
 | クイックリトライ | ON / OFF |
 | 1 曲ごとのオートセーブ | ON / OFF |

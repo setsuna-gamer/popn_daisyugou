@@ -40,7 +40,13 @@ C_RRAND = 0x1f                          # R-RANDOM（ビット 0 = 1P。ゲー�
 MAGIC = 0x53
 DEFAULTS = {C_MAGIC: MAGIC, C_MODE: 0, C_HS1: 10, C_COOL: 6, C_SCORE: 1, C_BEAM: 100, C_LANE: 100, C_HS2: 0, C_FS: 1, C_RETRY: 1}
 TARGET_DEFAULT = 600
-SUDDEN_OFF = -271                       # SUDDEN+ range: -271 (OFF), -270 .. +90 (pop'n units = val + 287)
+# SUDDEN+ / ROOF の単位: 14 のレーンの高さ（曲名の帯の下 ROOF_Y0 から判定線まで）= 328（ユーザー指定。以前は 388 基準）
+LANE_UNITS = 328
+SUDDEN_MIN, SUDDEN_MAX = -200, 90       # SUDDEN+: -205 = OFF、-200..+90（カバー = 値 + SUDDEN_BASE = 27..317）
+SUDDEN_OFF = SUDDEN_MIN - 5             # OFF から 5 進めると -200
+SUDDEN_BASE = 227                       # 以前（388 基準、値 + 287）と同じく、+90 で判定線の手前に 11 残る
+SUDDEN_OFF_OLD = -271                   # 以前のセーブの OFF。-270..-206 は -200 にそろえる
+ROOF_MAX = 340                          # ROOF: 0..340（以前の 400 / 388 と同じく判定線より 12 下まで覆える）
 
 # runtime state (not saved): S_FS_FRAME = 3 x u32 (0x70..0x7b), S_FS_DIR = 3 x u8 (0x7c..0x7e), S_RETRY = u8 (0x7f)
 # S_CSEL = u32 (0x80, last frame in char select), S_CVER = u8 (0x84, selected char version index)
@@ -190,9 +196,9 @@ K_ENUM, K_NUM, K_PCT, K_MS, K_COOL, K_SNUM, K_SUD = 0, 2, 3, 4, 5, 6, 7
 ITEMS = [
     ('ハイスピード', K_ENUM, C_MODE, 0, 3, 1, 1, ['オプション画面の値', '自動（メインBPM）', '自動（MAX BPM）', '自動（MIN BPM）']),
     ('自動の目標値（BPM×倍率）', K_NUM, C_TARGET, 100, 2000, 10, 100, None),
-    ('SUDDEN+（SELECT切替）', K_SUD, C_SUDDEN, SUDDEN_OFF, 90, 5, 20, None),
+    ('SUDDEN+（SELECT切替）', K_SUD, C_SUDDEN, SUDDEN_OFF, SUDDEN_MAX, 5, 20, None),
     ('LIFT（-200〜0）', K_SNUM, C_LIFT, -200, 0, 5, 20, None),
-    ('ROOF（0〜400）', K_NUM, C_ROOF, 0, 400, 5, 20, None),
+    ('ROOF（0〜%d）' % ROOF_MAX, K_NUM, C_ROOF, 0, ROOF_MAX, 5, 20, None),
     ('FAST/SLOW 表示', K_ENUM, C_FS, 0, 2, 1, 1, ['OFF', 'ON（GREAT以下）', 'ON（COOL含む）']),
     ('クイックリトライ', K_ENUM, C_RETRY, 0, 1, 1, 1, ['OFF', 'ON（白緑赤+黄青で中断）']),
     ('1 曲ごとのオートセーブ', K_ENUM, C_AUTOSAVE, 0, 1, 1, 1, ['OFF', 'ON（オートセーブON時）']),
@@ -207,7 +213,7 @@ ITEMS = [
 ITEMS_EN = [
     ('Hi-speed', ['Option screen value', 'Auto (main BPM)', 'Auto (MAX BPM)', 'Auto (MIN BPM)']),
     ('Auto target (BPM x speed)', None), ('SUDDEN+ (SELECT: on/off)', None), ('LIFT (-200 to 0)', None),
-    ('ROOF (0 to 400)', None), ('FAST/SLOW', ['OFF', 'ON (GREAT or below)', 'ON (incl. COOL)']),
+    ('ROOF (0 to %d)' % ROOF_MAX, None), ('FAST/SLOW', ['OFF', 'ON (GREAT or below)', 'ON (incl. COOL)']),
     ('Quick retry', ['OFF', 'ON (odd+even+START)']), ('Autosave after each song', ['OFF', 'ON (if autosave is on)']),
     ('Key beam length', None), ('Lane brightness', None), ('Timing adjust', None),
     ('Score formula', ['pop\'n 14', 'Current (0.7 / 0.4)']), ('COOL window', None),
@@ -453,6 +459,17 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             a.op('lw', 't3', k, 't2'); a.op('sw', 't3', k, 's0')
         a.li('t2', adj); a.op('sb', 'zero', 0, 't2')         # default timing adjust = 0 ms
         L('fr_init')
+        # SUDDEN+ / ROOF: 以前のセーブ（388 基準）の値を今の範囲に（OFF -271 は OFF、ほかの小さい値は -200、ROOF は上限）
+        a.op('lh', 't0', C_SUDDEN, 's0'); a.op('slti', 't1', 't0', SUDDEN_OFF)
+        a.op('beq', 't1', 'zero', 'fr_sud'); a.nop()
+        a.op('addiu', 't1', 't0', -SUDDEN_OFF_OLD)
+        a.op('addiu', 't0', 'zero', SUDDEN_MIN); a.op('addiu', 't2', 'zero', SUDDEN_OFF); a.op('movz', 't0', 't2', 't1')
+        a.op('sh', 't0', C_SUDDEN, 's0')
+        L('fr_sud')
+        a.op('lhu', 't0', C_ROOF, 's0'); a.op('sltiu', 't1', 't0', ROOF_MAX + 1)
+        a.op('bne', 't1', 'zero', 'fr_roof'); a.nop()
+        a.op('addiu', 't0', 'zero', ROOF_MAX); a.op('sh', 't0', C_ROOF, 's0')
+        L('fr_roof')
         a.op('lbu', 't0', C_HS1, 's0'); a.op('slti', 't1', 't0', HS_MIN)      # 以前のセーブの OFF（0）を 1.0 に
         a.op('addiu', 't2', 'zero', HS_MIN); a.op('movn', 't0', 't2', 't1'); a.op('sb', 't0', C_HS1, 's0')
         # デフォルトキャラ: セーブデータの元の 1 バイト（+0xb5）に値が入っていたら（以前のセーブ・新規データ）、
@@ -986,30 +1003,27 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
             a.li('a3', small); a.op('jal', 'str'); a.nop()
         a.op('jr', 's6'); a.nop()
 
-        # ---- playcover: SUDDEN+ (-270..+90 -> val+287 units) / ROOF (0..400 units) and LIFT (-200..0 -> -val units)
+        # ---- playcover: SUDDEN+ (-200..+90 -> val+227 units) / ROOF (0..340 units) and LIFT (-200..0 -> -val units)
         # Classic 4:3 scale: 389 units = 338 px (Y_JUDGE), i.e. px = (units * 222) >> 8 (222 = 256 - 32 - 2).
         L('playcover')
         a.move('s6', 'ra')
-        a.op('lhu', 's4', C_ROOF, 's0')                     # s4 = active top cover in pop'n units (0..400)
+        a.op('lhu', 's4', C_ROOF, 's0')                     # s4 = active top cover in units (0..340、328 = 判定線)
         a.op('addu', 's7', 'zero', 'zero')                  # s7 = 1 if SUDDEN+ dominates (cyan bar), else 0 (gray)
         a.op('lbu', 't0', S_SUD_ON, 's1')
         a.op('beq', 't0', 'zero', 'pc_top'); a.nop()
         a.op('lh', 't1', C_SUDDEN, 's0')
         a.op('addiu', 't2', 'zero', SUDDEN_OFF)
         a.op('beq', 't1', 't2', 'pc_top'); a.nop()
-        a.op('addiu', 't1', 't1', 287)                      # SUDDEN+ units = val + 287 (17..377)
+        a.op('addiu', 't1', 't1', SUDDEN_BASE)              # SUDDEN+ units = val + 227 (27..317)
         a.op('slt', 't2', 's4', 't1')
         a.op('beq', 't2', 'zero', 'pc_top'); a.nop()
         a.move('s4', 't1'); a.op('addiu', 's7', 'zero', 1)
         L('pc_top')
         a.op('blez', 's4', 'pc_lift'); a.nop()
-        # カバーは曲名の帯の下（ROOF_Y0）から: bottom_y = ROOF_Y0 + (s4 * 203) >> 8
-        # （203 = 256 - 53。389 -> 338 px・400 -> 347 px で判定線 338 付近は以前の (s4 * 222) >> 8 と同じ。
+        # カバーは曲名の帯の下（ROOF_Y0）から: bottom_y = ROOF_Y0 + s4 - (s4 >> 4)（= s4 × 15/16。328 -> 337・340 -> 349 px。
+        # 判定線 338 までの 308 px が 328 単位。以前は 388 単位で (s4 * 203) >> 8。
         # 以前は y = 0 から塗っていて、ROOF / SUDDEN+ でプレイ画面上の曲名が隠れていた）
-        a.op('sll', 't0', 's4', 5); a.op('sll', 't1', 's4', 4); a.op('addu', 't0', 't0', 't1')
-        a.op('sll', 't1', 's4', 2); a.op('addu', 't0', 't0', 't1')
-        a.op('addu', 't0', 't0', 's4')                      # t0 = s4 * 53
-        a.op('sll', 's4', 's4', 8); a.op('subu', 's4', 's4', 't0'); a.op('srl', 's4', 's4', 8)
+        a.op('srl', 't0', 's4', 4); a.op('subu', 's4', 's4', 't0')
         a.op('addiu', 's4', 's4', ROOF_Y0)
         a.op('slti', 't0', 's4', ROOF_Y0 + 2); a.op('bne', 't0', 'zero', 'pc_lift'); a.nop()
         a.li('t8', BLACK); a.op('jal', 'color'); a.nop()

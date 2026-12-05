@@ -209,9 +209,9 @@ PCSX2는 ISO판과 다른 게임으로 취급하므로, ISO판에 적용한 게�
 |---|---|
 | 하이스피드 방식 | 옵션 화면의 값 / 자동(메인 BPM, MAX BPM, MIN BPM) |
 | 자동 하이스피드 목표값(BPM×배율) | 100~2000 |
-| SUDDEN+(플레이 중 SELECT로 전환) | OFF, -270~+90 |
+| SUDDEN+(플레이 중 SELECT로 전환) | OFF, -200~+90 |
 | LIFT | -200~0 |
-| ROOF | 0~400 |
+| ROOF | 0~340 |
 | FAST/SLOW 표시 | OFF / GREAT 이하 / COOL 포함 |
 | 빠른 재시작 | ON / OFF |
 | 곡마다 자동 저장 | ON / OFF |

@@ -209,9 +209,9 @@ Press pop'n buttons **2+4+6** together on music select. The menu is in Japanese 
 |---|---|
 | Hi-speed mode | Option-screen value / auto (main BPM, MAX BPM, MIN BPM) |
 | Auto hi-speed target (BPM × multiplier) | 100 to 2000 |
-| SUDDEN+ (toggle with SELECT during play) | OFF, -270 to +90 |
+| SUDDEN+ (toggle with SELECT during play) | OFF, -200 to +90 |
 | LIFT | -200 to 0 |
-| ROOF | 0 to 400 |
+| ROOF | 0 to 340 |
 | FAST/SLOW display | OFF / GREAT and below / including COOL |
 | Quick retry | ON / OFF |
 | Autosave after each song | ON / OFF |
