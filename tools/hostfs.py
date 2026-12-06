@@ -15,7 +15,7 @@
   sceOpen / sceLseek / sceRead / sceClose で読む。区間のないセクタと、ファイルの終わりより後は 0。
   ファイルは 2GB 未満であること（PCSX2 の HostFS の lseek は 32 ビット）。
 """
-import os, struct
+import hashlib, os, struct
 
 from mips import Asm, jal_word
 
@@ -348,26 +348,27 @@ class HostFS:
         struct.pack_into('<I', elf, seg_off + self.state_o + ST_COUNT, len(extents))
 
         os.makedirs(outdir, exist_ok=True)
-        old = _read_manifest(outdir)
+        old, old_hash, man_time = _read_manifest(outdir)
         written, same, total, rows = 0, 0, 0, []
         for rel, _, _, get, label in files + [(ELF_OUT, None, 0, lambda: bytes(elf), '')]:
             data = get()
             assert len(data) <= MAX_FILE, '%s is 2 GB or larger' % rel
-            if _update(os.path.join(outdir, *rel.split('/')), data):
+            h = hashlib.sha1(data).hexdigest()
+            if _update(os.path.join(outdir, *rel.split('/')), data, h, old_hash.get(rel), man_time):
                 written += 1
             else:
                 same += 1
             total += len(data)
-            rows.append((rel, len(data), label))
+            rows.append((rel, len(data), label.replace('\t', ' '), h))
         stale = old - {r[0] for r in rows}      # 前回の出力にだけあるファイルは消す
         for rel in stale:
             p = os.path.join(outdir, *rel.split('/'))
             if os.path.isfile(p):
                 os.remove(p)
         with open(os.path.join(outdir, MANIFEST), 'w', encoding='utf-8', newline='\n') as f:
-            f.write('path\tbytes\tlabel\n')
+            f.write('path\tbytes\tlabel\tsha1\n')
             for row in rows:
-                f.write('%s\t%d\t%s\n' % row)
+                f.write('%s\t%d\t%s\t%s\n' % row)
         print('hostfs: %s: %d files (%.2f GB), %d written, %d unchanged, %d removed' % (
             outdir, len(rows), total / 1e9, written, same, len(stale)))
         print('hostfs: boot %s (PCSX2: Enable Host Filesystem, no disc)' % os.path.join(outdir, ELF_OUT))
@@ -382,10 +383,14 @@ def _kind(head):
             b'\x01\x00\x64\x08': 'bgm'}.get(bytes(head), 'bin')
 
 
-def _update(path, data):
-    """中身が違うときだけ書き換える。書いたら True。"""
+def _update(path, data, h=None, old_h=None, man_time=None):
+    """中身が違うときだけ書き換える。書いたら True。
+    前回の一覧のハッシュ（old_h）と同じで、ファイルの大きさが同じ・一覧より後に書き換えられていなければ、読まずに同じとみなす。"""
     try:
-        if os.path.getsize(path) == len(data):
+        st = os.stat(path)
+        if h and h == old_h and st.st_size == len(data) and man_time is not None and st.st_mtime <= man_time:
+            return False
+        if st.st_size == len(data):
             with open(path, 'rb') as f:
                 if f.read() == data:
                     return False
@@ -398,19 +403,25 @@ def _update(path, data):
 
 
 def _read_manifest(outdir):
-    """前回書き出したファイル（このモジュールが作る場所のものだけ）。"""
-    out = set()
+    """前回書き出したファイル（このモジュールが作る場所のものだけ）、そのハッシュ、一覧を書いた時刻。"""
+    out, hashes, man_time = set(), {}, None
+    path = os.path.join(outdir, MANIFEST)
     try:
-        with open(os.path.join(outdir, MANIFEST), encoding='utf-8') as f:
-            next(f, None)
+        man_time = os.stat(path).st_mtime
+        with open(path, encoding='utf-8') as f:
+            head = next(f, '').rstrip('\n').split('\t')
+            hcol = head.index('sha1') if 'sha1' in head else None
             for line in f:
-                rel = line.split('\t')[0]
+                cols = line.rstrip('\n').split('\t')
+                rel = cols[0]
                 parts = rel.split('/')
                 if rel and ':' not in rel and '\\' not in rel and not any(p in ('', '.', '..') for p in parts):
                     out.add(rel)
+                    if hcol is not None and len(cols) > hcol:
+                        hashes[rel] = cols[hcol]
     except OSError:
         pass
-    return out
+    return out, hashes, man_time
 
 
 def song_labels(elf14, fo, song_va, song_rec, n_songs, songs, banks, extras):

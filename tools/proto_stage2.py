@@ -21,7 +21,7 @@ Everything the song uses comes from pop'n 13 (see REPORT.md 4.7):
 import sys, os, struct, shutil, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from iso import Iso
-from plz import dec, build_entry, raw_subs, pack_sub
+from plz import dec, build_entry, raw_subs, pack_sub, read_subs
 from tex import Page
 from proto_stage1 import chart_info, find_dirrec, fo, va
 
@@ -148,9 +148,7 @@ def move_refs(elf, refs, old_base, size, new_base):
 
 
 def read_entry(raw):
-    hs = struct.unpack_from('<I', raw, 0)[0]
-    offs = [o for o in struct.unpack_from('<%dI' % (hs // 4), raw, 0) if o]
-    return [dec(raw, o + 4)[0] for o in offs[:-1]]
+    return read_subs(raw)                              # 展開した結果はキャッシュ（plz.read_subs）
 
 
 def read_table(elf, off, end_value):

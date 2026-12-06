@@ -10,7 +10,39 @@ Token (first byte b0):
   FF nn          nn+0x20 zero bytes
 A subfile is: u32 decompressed size + token stream.
 """
+import hashlib
+import os
 import struct
+import zlib
+
+# 展開・圧縮の結果のキャッシュ（中身のハッシュで引くので、元のデータが変われば別のキー。adpcm.CACHE と同じ場所）
+CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'cache')
+CACHE_MIN = 4096                                       # これより小さい圧縮はキャッシュしない（ファイルを増やさない）
+
+
+def _cache_path(kind, key):
+    d = os.path.join(CACHE, kind, key[:2])
+    return d, os.path.join(d, key)
+
+
+def _cache_get(kind, key):
+    try:
+        with open(_cache_path(kind, key)[1], 'rb') as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def _cache_put(kind, key, data):
+    d, p = _cache_path(kind, key)
+    try:
+        os.makedirs(d, exist_ok=True)
+        tmp = p + '.%d.tmp' % os.getpid()
+        with open(tmp, 'wb') as f:
+            f.write(data)
+        os.replace(tmp, p)
+    except OSError:
+        pass
 
 
 def dec(src, at=0, maxout=1 << 25):
@@ -23,15 +55,17 @@ def dec(src, at=0, maxout=1 << 25):
             n = (b0 >> 2) + 2; d = ((((b0 & 3) << 8) | b1) ^ 0x3ff) + 1
             if d > len(out):
                 raise ValueError('bad dist %d at %x' % (d, at))
-            for _ in range(n):
-                out.append(out[-d])
+            s = len(out) - d
+            if d >= n:                                 # 重ならない: まとめて写す
+                out += out[s:s + n]
+            else:                                      # 重なる: d バイトの繰り返し
+                out += (out[s:] * (n // d + 1))[:n]
             at += 2
         elif b0 < 0xa0:
             n = (b0 & 0x1f) + 1; out += src[at + 1:at + 1 + n]; at += 1 + n
         elif b0 < 0xc0:
             n = (b0 & 0x1f) + 1
-            for k in range(n):
-                out.append(0); out.append(src[at + 1 + k])
+            w = bytearray(2 * n); w[1::2] = src[at + 1:at + 1 + n]; out += w
             at += 1 + n
         elif b0 < 0xe0:
             out += bytes([b1]) * ((b0 & 0x1f) + 2); at += 2
@@ -258,9 +292,44 @@ def enc_fast(data):
 
 
 def pack_sub(data, opt=False, fast=False):
-    """Subfile bytes: u32 size + stream, padded to 16 bytes."""
+    """Subfile bytes: u32 size + stream, padded to 16 bytes. 圧縮した結果はキャッシュする（同じ中身なら同じ結果）。"""
+    mode = b'f' if fast else (b'o' if opt else b'g')
+    key = None
+    if len(data) >= CACHE_MIN:
+        key = hashlib.sha1(b'plz_pack_v1' + mode + bytes(data)).hexdigest()
+        got = _cache_get('plz_pack', key)
+        if got is not None:
+            return got
     s = struct.pack('<I', len(data)) + (enc_fast(data) if fast else (enc_opt(data) if opt else enc(data)))
-    return s + bytes(-len(s) % 16)
+    s += bytes(-len(s) % 16)
+    if key:
+        _cache_put('plz_pack', key, s)
+    return s
+
+
+def read_subs(raw):
+    """IMAGE.DAT のエントリ → 展開したサブファイルの並び。展開した結果をキャッシュする（ビルドで 14 分かかっていた）。"""
+    hs = struct.unpack_from('<I', raw, 0)[0]
+    offs = [o for o in struct.unpack_from('<%dI' % (hs // 4), raw, 0) if o]
+    body = bytes(raw[:offs[-1]])                       # パディングは含めない
+    key = hashlib.sha1(b'plz_ent_v1' + body).hexdigest()
+    got = _cache_get('plz_ent', key)
+    if got is not None:
+        try:
+            got = zlib.decompress(got)
+            n = struct.unpack_from('<I', got, 0)[0]
+            lens = struct.unpack_from('<%dI' % n, got, 4)
+            out, at = [], 4 + 4 * n
+            for ln in lens:
+                out.append(got[at:at + ln]); at += ln
+            if n == len(offs) - 1 and at == len(got):
+                return out
+        except (zlib.error, struct.error):
+            pass
+    out = [dec(raw, o + 4)[0] for o in offs[:-1]]
+    blob = struct.pack('<%dI' % (len(out) + 1), len(out), *map(len, out)) + b''.join(out)
+    _cache_put('plz_ent', key, zlib.compress(blob, 1))
+    return out
 
 
 def raw_subs(raw):

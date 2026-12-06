@@ -6,6 +6,7 @@ usage: python tex.py <subfile.bin> <out.png>
 """
 import struct
 from functools import lru_cache
+import numpy as np
 from PIL import Image
 
 
@@ -24,17 +25,21 @@ def _map(w, h):
     return m
 
 
+@lru_cache(None)
+def _map_np(w, h):
+    return np.array(_map(w, h), dtype=np.intp)
+
+
 def unswizzle8(buf, w, h):
-    m = _map(w, h)
-    return bytearray(buf[m[i]] for i in range(w * h))
+    # numpy でまとめて並べ替える（1 画素ずつの Python のループはビルドで 7 分かかっていた）
+    src = np.frombuffer(bytes(buf[:w * h]), dtype=np.uint8)
+    return bytearray(src[_map_np(w, h)].tobytes())
 
 
 def swizzle8(lin, w, h):
-    m = _map(w, h)
-    out = bytearray(w * h)
-    for i in range(w * h):
-        out[m[i]] = lin[i]
-    return out
+    out = np.zeros(w * h, dtype=np.uint8)
+    out[_map_np(w, h)] = np.frombuffer(bytes(lin[:w * h]), dtype=np.uint8)
+    return bytearray(out.tobytes())
 
 
 def csm(i):
