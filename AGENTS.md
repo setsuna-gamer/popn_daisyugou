@@ -135,7 +135,8 @@ python -u tools/proto_stage3.py $PS2/POPN14/Image.iso $PS2/POPN13/Image.iso buil
 - **最新の HostFS ビルド（2026-12-06）**: `build/popn14_hostfs_cool/`（REPORT 4.73 の COOL 判定幅 ±25ms / 14 標準とタイミング調整 1ms 刻み入り。全 968 曲。PCSX2 では未確認）。再ビルドは約 4 分半（REPORT 4.74）。
 - **1 つ前の HostFS ビルド（2026-12-05）**: `build/popn14_hostfs_ks/`（REPORT 4.71 の PMP1 / PMP2 キー音の切り替え修正入り）。
 - **2 つ前の HostFS ビルド（2026-12-05）**: `build/popn14_hostfs_rr/`（REPORT 4.69 の R-RANDOM とプレイ画面右下の R-RAN 入り。全 968 曲。PCSX2 でレーンの表が元の並び・左右反転の両方になることを確認。R-RAN の表示は未確認）。
-- **最新リリース 261205.1**（2026-12-05、REPORT 4.71 まで）: R-RANDOM（オプション画面・プレイ画面右下の R-RAN）、SUDDEN+ / ROOF の 328 基準、PMP1 / PMP2 のキー音の切り替え修正入り。GitHub Actions で 3 つの OS 用を作成（SUDDEN+ / ROOF の修正と 4.71 のキー音の修正を入れるため、タグを 2 回付け替えてファイルを差し替えた）。
+- **最新リリース 261206.1**（2026-12-06、REPORT 4.74 まで）: COOL 判定幅 ±25ms（ms 単位で判定）/ 14 標準、タイミング調整 1ms 刻み、ビルドの短縮（再ビルド約 4 分半）。GitHub Actions で 3 つの OS 用を作成。
+- **リリース 261205.1**（2026-12-05、REPORT 4.71 まで）: R-RANDOM（オプション画面・プレイ画面右下の R-RAN）、SUDDEN+ / ROOF の 328 基準、PMP1 / PMP2 のキー音の切り替え修正入り。GitHub Actions で 3 つの OS 用を作成（SUDDEN+ / ROOF の修正と 4.71 のキー音の修正を入れるため、タグを 2 回付け替えてファイルを差し替えた）。
 - **リリース 261204.1**（2026-12-04、REPORT 4.68 まで）: GitHub Actions で作った最初のリリース（Windows・macOS（Intel）・Linux）。ゲームのビルド内容は 261202.1 と同じ。
 - **リリース 261202.1**（2026-12-02、REPORT 4.67 まで）: 配布物の exe で 14+13 の HostFS ビルドが完了することを確認（全作品ビルドの ISO は未作成）。
 - **リリース 261201.1**: GitHub の setsuna-gamer/popn_daisyugou（公開）。配布物は `tools/build_release.py` の zip だけ（ISO・ゲームデータは公開しない）。exe の全作品ビルドの ISO は `build/popn14_mod_261201.1.iso`（6,622,074 セクタ、PCSX2 で起動〜プレイ開始を確認）。
