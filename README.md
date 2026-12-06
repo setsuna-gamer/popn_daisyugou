@@ -216,9 +216,9 @@ Press pop'n buttons **2+4+6** together on music select. The menu is in Japanese 
 | Quick retry | ON / OFF |
 | Autosave after each song | ON / OFF |
 | Key beam length, lane brightness | 0 to 100% |
-| Timing adjustment | ±240 ms in 4 ms steps |
+| Timing adjustment | ±240 ms in 1 ms steps |
 | Score formula | pop'n 14 / current (GREAT 0.7, GOOD 0.4) |
-| COOL window | ±4 to ±48 ms in 4 ms steps |
+| COOL window | ±25 ms (judged to the millisecond) / pop'n 14 standard (±16 ms) |
 | 言語 / Language | 日本語 / English |
 
 - **Mod menu language**: change the last item, "言語 / Language".

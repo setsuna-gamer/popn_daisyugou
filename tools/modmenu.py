@@ -17,7 +17,7 @@ Mod menu (music select, pop'n buttons 2+4+6 together)
   green = item, blue = -/+, yellow = -/+ more, red (or 2+4+6) = close.  While it is open the select screen
   gets no input (the pad state arrays are cleared before its frame handler runs).
   Items: hi-speed mode (option value / auto), auto target, key beam length, lane brightness, timing adjust
-  (4 ms steps), score formula, COOL window.
+  (1 ms steps), score formula, COOL window (±25 ms or pop'n 14 standard).
 Drawing: as the pop'n 13 hi-speed label patch: after the vsync (0x142FD0) a GIF packet of flat sprites (A+D,
 GS context 2) is sent by DMA; the text is pre-rendered (BIZ UDGothic Bold) into rectangles.
 Settings live in the save data (save_size reserves CFG_SIZE bytes) so they are kept on the memory card;
@@ -36,6 +36,8 @@ C_MAGIC, C_MODE, C_HS1, C_COOL, C_SCORE, C_BEAM, C_LANE, C_HS2, C_TARGET, C_GREA
     0, 1, 2, 3, 4, 5, 6, 7, 8, 0xc, 0x10, 0x14, 0x16, 0x18, 0x1a, 0x1b, 0x1c
 C_LANG = 0x1e                           # MOD の表示の言語（0 = 日本語、1 = 英語。以前のセーブでは未使用の 0）
 C_AUTOSAVE = 0x1d                       # 1 曲ごとのオートセーブ（0 = OFF。以前のセーブでは未使用の 0）
+C_COOL_MODE = 0xa                       # COOL 判定幅: 0 = ±COOL_MS（ms 単位で判定）、1 = 14 標準（純正の ±4 単位）。ユーザー指定、REPORT 4.73
+COOL_MS = 25                            # 以前のセーブ（0xa は未使用の 0）も ±25 ms になる
 C_RRAND = 0x1f                          # R-RANDOM（ビット 0 = 1P。ゲームのオプションは RANDOM 0x2000 のまま。以前のセーブでは 0）
 MAGIC = 0x53
 DEFAULTS = {C_MAGIC: MAGIC, C_MODE: 0, C_HS1: 10, C_COOL: 6, C_SCORE: 1, C_BEAM: 100, C_LANE: 100, C_HS2: 0, C_FS: 1, C_RETRY: 1}
@@ -136,6 +138,13 @@ DRAW_LIST, LIFT_COVER_PRIO = 0x1a61330, 0x37
 ROOF_Y0 = 30                            # 曲名の帯のすぐ下。ROOF / SUDDEN+ のカバーはここから下（40 では曲名（画面の
                                         # y 21〜33）との間にすき間が残り、ノーツが見えた: 実機のスクリーンショットで計測）
 COOL_SITE = 0x179e2c
+# COOL を ms 単位で判定する（REPORT 4.73）。ゲームの判定のずれは 4 ms 単位（時計とノーツの時刻を >> 2 してから引く）。
+# 判定の前に時計（ms）を控え、レーンのずれを記録するところで ms のずれも記録して、COOL の比較に使う。
+# 時計を渡す呼び出し: (番地, 時計のレジスタ, 呼び先)。遅延スロットは srl a0, 時計, 2。後の 2 つは表示・イベント処理（タイミング調整）
+CLK_SITES = ((0x1d58c0, 's0', 0x17a6c0), (0x1779cc, 's0', 0x17a810), (0x177fc4, 's1', 0x17a810),
+             (0x178184, 's0', 0x17ce50), (0x1d5520, 's0', 0x17ce50))
+# レーンのずれを記録するところ: addu v1, v1, a0 ; sh s0, 0(v1)（a0 = レーン × 8、a2 = ノーツ、s0 = ずれ）
+COOL_REC_SITES = (0x17a134, 0x17a338)
 FS_HOOK = 0x179ec4                      # sltiu at, s2, 7 ; bnel at, zero, 0x179ee8 (all hit judgments converge)
 FS_DUR = 24                             # FAST/SLOW total duration in frames (matches judgment text ~0.4 s)
 FS_FADE = 14                            # frame age when alpha fade-out starts (14..23 -> 10-frame smooth fade)
@@ -173,6 +182,10 @@ CSEL_FIND_SET = 0x186680                                # キャラを選び直�
 CSEL_FIND_SITES = (0x186108, 0x186124)                 # 開いたときに今のキャラの行を探す (a0 = キャラ番号, a1 = プレイヤー)
 CSEL_CUR_GP = -0x7588                                  # プレイヤーごとの今の行のノード (+0 行, +2 列)
 ADJ_MUL = (0x174b20, 0x174b34, 0x17be44)
+# タイミング調整を読む呼び出し（jal 0x1e2ad0 / 0x1e2ae0）。1 ms 刻みにするため、ずらす量（4 ms 単位）を
+# floor(時計 / 4) − floor((時計 − 調整 ms) / 4) で返す処理に替える（REPORT 4.73）
+ADJ_GET_SITES = ((0x174b18, 0x1e2ad0), (0x174b2c, 0x1e2ae0), (0x17be30, 0x1e2ae0))
+C_ADJ_FINE = 0xb                        # タイミング調整の端数（0..3 ms）。調整 ms = セーブの判定調整バイト × 4 + これ
 ADJ_RANGE = {0x1e46b0: 0x2841ffc4, 0x1e46bc: 0x2402003c, 0x1e4784: 0x2841003d, 0x1e4790: 0x2402ffc4}
 ADJ_DISP = 0x1e3bf8                     # lb v1, -0x6f34(gp) (option screen: value shown / 4)
 # 480p progressive scan (DTV480P, 512x448p, no interlace, no 1-line deflicker blur)
@@ -204,9 +217,9 @@ ITEMS = [
     ('1 曲ごとのオートセーブ', K_ENUM, C_AUTOSAVE, 0, 1, 1, 1, ['OFF', 'ON（オートセーブON時）']),
     ('キービームの長さ', K_PCT, C_BEAM, 0, 100, 1, 10, None),
     ('レーン背景の明るさ', K_PCT, C_LANE, 0, 100, 1, 10, None),
-    ('タイミング調整', K_MS, 'adj', -60, 60, 1, 4, None),
+    ('タイミング調整', K_MS, 'adj', -240, 240, 1, 4, None),
     ('スコア計算式', K_ENUM, C_SCORE, 0, 1, 1, 1, ['14 標準', '現行（GREAT 0.7 / GOOD 0.4）']),
-    ('COOL 判定幅', K_COOL, C_COOL, 1, 12, 1, 1, None),
+    ('COOL 判定幅', K_ENUM, C_COOL_MODE, 0, 1, 1, 1, ['±%dms' % COOL_MS, '14 標準（±16ms）']),
     ('言語 / Language', K_ENUM, C_LANG, 0, 1, 1, 1, ['日本語', 'English']),
 ]
 # 英語の表示: 項目の順に (名前, 選択肢)
@@ -216,7 +229,7 @@ ITEMS_EN = [
     ('ROOF (0 to %d)' % ROOF_MAX, None), ('FAST/SLOW', ['OFF', 'ON (GREAT or below)', 'ON (incl. COOL)']),
     ('Quick retry', ['OFF', 'ON (odd+even+START)']), ('Autosave after each song', ['OFF', 'ON (if autosave is on)']),
     ('Key beam length', None), ('Lane brightness', None), ('Timing adjust', None),
-    ('Score formula', ['pop\'n 14', 'Current (0.7 / 0.4)']), ('COOL window', None),
+    ('Score formula', ['pop\'n 14', 'Current (0.7 / 0.4)']), ('COOL window', ['±%dms' % COOL_MS, "pop'n 14 standard (±16ms)"]),
     ('言語 / Language', ['日本語', 'English']),
 ]
 assert len(ITEMS_EN) == len(ITEMS) and all(len(e[1] or ()) == len(i[7] or ()) for e, i in zip(ITEMS_EN, ITEMS))
@@ -325,6 +338,7 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
     csel: optional (grid_ver_va, cver_list, chain_va, n_chars, csel_buf_va, cver_first_va, csel_rep_va) for green-button character version switching."""
     # ---- data
     st = ext.va(ext.alloc(STATE_SIZE, 16))
+    dms = ext.va(ext.alloc(8 + 9 * 8, 16))                  # COOL: +0 時計（ms）、+8 + レーン × 8 ずれ（ms）
     as_par = ext.alloc(0x30, 16)                            # オートセーブのスレッドの ThreadParam
     as_stk = ext.va(ext.alloc(AS_STACK, 16))
     rr_bak = ext.va(ext.alloc(PLAYINFO_SIZE, 16))           # オプション画面に入ったときの PLAYINFO の控え
@@ -744,14 +758,16 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('addiu', 'v0', 'zero', K_NUM); a.op('beq', 't1', 'v0', 'gv_u16'); a.nop()
         a.op('addiu', 'v0', 'zero', K_SNUM); a.op('beq', 't1', 'v0', 'gv_s16'); a.nop()
         a.op('addiu', 'v0', 'zero', K_SUD); a.op('beq', 't1', 'v0', 'gv_s16'); a.nop()
-        a.op('addiu', 'v0', 'zero', K_MS); a.op('beq', 't1', 'v0', 'gv_s8'); a.nop()
+        a.op('addiu', 'v0', 'zero', K_MS); a.op('beq', 't1', 'v0', 'gv_ms'); a.nop()
         a.op('jr', 'ra'); a.op('lbu', 'v0', 0, 't0')
+        L('gv_ms')                                       # タイミング調整（ms）= 判定調整バイト × 4 + 端数
+        a.op('lb', 'v0', 0, 't0'); a.op('sll', 'v0', 'v0', 2)
+        a.op('lui', 'at', _hi(cfg + C_ADJ_FINE)); a.op('lbu', 'at', _lo(cfg + C_ADJ_FINE), 'at')
+        a.op('jr', 'ra'); a.op('addu', 'v0', 'v0', 'at')
         L('gv_u16')
         a.op('jr', 'ra'); a.op('lhu', 'v0', 0, 't0')
         L('gv_s16')
         a.op('jr', 'ra'); a.op('lh', 'v0', 0, 't0')
-        L('gv_s8')
-        a.op('jr', 'ra'); a.op('lb', 'v0', 0, 't0')
 
         # ---- menu (s0 cfg, s1 state, s3 packet)
         L('menu')
@@ -788,11 +804,10 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         L('mn_text')
         a.op('addiu', 's4', 's1', S_VBUF)
         a.op('addiu', 't2', 'zero', K_COOL); a.op('bne', 't1', 't2', 'mn_ms'); a.nop()
-        ch('\x7f'); a.op('sll', 'v0', 'v0', 2)
+        ch('\x7f')                                        # COOL 判定幅は ms の値そのまま
         a.op('beq', 'zero', 'zero', 'mn_numms'); a.nop()
         L('mn_ms')
         a.op('addiu', 't2', 'zero', K_MS); a.op('bne', 't1', 't2', 'mn_sud'); a.nop()
-        a.op('sll', 'v0', 'v0', 2)
         a.op('blez', 'v0', 'mn_neg'); a.nop()
         ch('+')
         L('mn_neg')
@@ -1269,8 +1284,14 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         a.op('addiu', 't4', 'zero', K_NUM); a.op('beq', 't1', 't4', 'sl_sh'); a.nop()
         a.op('addiu', 't4', 'zero', K_SNUM); a.op('beq', 't1', 't4', 'sl_sh'); a.nop()
         a.op('addiu', 't4', 'zero', K_SUD); a.op('beq', 't1', 't4', 'sl_sh'); a.nop()
+        a.op('addiu', 't4', 'zero', K_MS); a.op('beq', 't1', 't4', 'sl_ms'); a.nop()
         a.op('beq', 'zero', 'zero', 'sl_zero')
         a.op('sb', 'v0', 0, 't0')
+        L('sl_ms')                                           # タイミング調整: floor(ms / 4) と端数 0..3 に分けて保存
+        a.op('sra', 't4', 'v0', 2); a.op('sb', 't4', 0, 't0')
+        a.op('andi', 't4', 'v0', 3); a.li('t5', cfg + C_ADJ_FINE)
+        a.op('beq', 'zero', 'zero', 'sl_zero')
+        a.op('sb', 't4', 0, 't5')
         L('sl_sh')
         a.op('beq', 'zero', 'zero', 'sl_zero')
         a.op('sh', 'v0', 0, 't0')
@@ -1498,15 +1519,47 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
         restore(CR, 0x40)
         a.op('jr', 'ra'); a.nop()
 
-        # ======== COOL (jal at 0x179E2C): v0 = 1 when -N <= s1 <= N
+        # ======== COOL (jal at 0x179E2C): v0 = 1 で COOL
+        # C_COOL_MODE = 1: 純正と同じ -4 <= s1 <= 4（4 ms 単位）。0: -COOL_MS <= d <= COOL_MS（d = ms のずれ、s3 の下位 16 ビット = レーン）
         L('cool')
-        a.op('lui', 'at', _hi(cfg + C_COOL)); a.op('lbu', 'at', _lo(cfg + C_COOL), 'at')
-        a.op('slt', 'v0', 'at', 's1')
+        a.op('lui', 'at', _hi(cfg + C_COOL_MODE)); a.op('lbu', 'at', _lo(cfg + C_COOL_MODE), 'at')
+        a.op('beq', 'at', 'zero', 'cl_ms'); a.nop()
+        a.op('addiu', 'at', 'zero', 4); a.op('slt', 'v0', 'at', 's1')
         a.op('bne', 'v0', 'zero', 'cl_out'); a.nop()
-        a.op('subu', 'at', 'zero', 'at'); a.op('slt', 'v0', 's1', 'at')
+        a.op('slti', 'v0', 's1', -4)
+        a.op('jr', 'ra'); a.op('xori', 'v0', 'v0', 1)
+        L('cl_ms')
+        a.op('addiu', 'at', 'zero', COOL_MS)
+        a.op('andi', 't0', 's3', 0xffff); a.op('sll', 't0', 't0', 3)
+        a.op('lui', 't1', _hi(dms + 8)); a.op('addu', 't1', 't1', 't0'); a.op('lw', 't0', _lo(dms + 8), 't1')
+        a.op('slt', 'v0', 'at', 't0')
+        a.op('bne', 'v0', 'zero', 'cl_out'); a.nop()
+        a.op('subu', 'at', 'zero', 'at'); a.op('slt', 'v0', 't0', 'at')
         a.op('jr', 'ra'); a.op('xori', 'v0', 'v0', 1)
         L('cl_out')
         a.op('jr', 'ra'); a.op('addu', 'v0', 'zero', 'zero')
+        # 判定の前に時計（ms）を控えてから元の呼び先へ
+        for k, (_, reg, dst) in enumerate(CLK_SITES):
+            L('cool_clk%d' % k)
+            a.op('lui', 'at', _hi(dms)); a.op('sw', reg, _lo(dms), 'at')
+            a.op('j', dst); a.nop()
+        # タイミング調整のずらす量（4 ms 単位）: v0 = floor(時計 / 4) − floor((時計 − 調整 ms) / 4)。at・v0・v1 だけ使う
+        L('adj_units')
+        a.op('lui', 'at', _hi(adj)); a.op('lb', 'v1', _lo(adj), 'at'); a.op('sll', 'v1', 'v1', 2)
+        a.op('lui', 'at', _hi(cfg + C_ADJ_FINE)); a.op('lbu', 'at', _lo(cfg + C_ADJ_FINE), 'at')
+        a.op('addu', 'v1', 'v1', 'at')
+        a.op('lui', 'at', _hi(dms)); a.op('lw', 'at', _lo(dms), 'at')
+        a.op('subu', 'v1', 'at', 'v1'); a.op('sra', 'v1', 'v1', 2)
+        a.op('srl', 'at', 'at', 2)
+        a.op('jr', 'ra'); a.op('subu', 'v0', 'at', 'v1')
+        # レーンのずれの記録（元の sh s0, 0(v1)）に、ms のずれ（時計 − ノーツの譜面の時刻）を足す
+        L('cool_rec')
+        a.op('sh', 's0', 0, 'v1')
+        a.op('lw', 't0', 4, 'a2'); a.op('lw', 't0', 0, 't0')
+        a.op('lui', 't1', _hi(dms)); a.op('lw', 't1', _lo(dms), 't1')
+        a.op('subu', 't0', 't1', 't0')
+        a.op('lui', 't1', _hi(dms + 8)); a.op('addu', 't1', 't1', 'a0')
+        a.op('jr', 'ra'); a.op('sw', 't0', _lo(dms + 8), 't1')
 
         # ======== FAST/SLOW capture (j at 0x179EC4): s1 = cur_time - note_time (<0 FAST, >0 SLOW),
         # s2 = judge, 0xf(s0) = lane (0..8 -> zone 0=L, 1=C, 2=R).  Clobbers ONLY at and v0.
@@ -2030,6 +2083,15 @@ def patch(elf, ext, fo, cfg, adj, bpm_tab=None, bpm_count=0, csel=None, hs_label
                                   (0, 0x2a210005), (0, 0x10200021), (0, 0))):
         _put(elf, fo, COOL_SITE + 4 * k, w, old)
     assert _ins(elf, fo, COOL_SITE + 0x18) == 0x1000001f           # b 0x179ec4 ; addiu s2, zero, 2
+    srl_rt = {'s0': 16, 's1': 17}
+    for k, (va, reg, dst) in enumerate(CLK_SITES):
+        assert _ins(elf, fo, va + 4) == 0x00002082 | (srl_rt[reg] << 16), hex(va)   # srl a0, 時計, 2
+        _put(elf, fo, va, jal_word(A('cool_clk%d' % k)), jal_word(dst))
+    for va, dst in ADJ_GET_SITES:
+        _put(elf, fo, va, jal_word(A('adj_units')), jal_word(dst))
+    for va in COOL_REC_SITES:
+        _put(elf, fo, va, jal_word(A('cool_rec')), 0x00641821)     # addu v1, v1, a0
+        _put(elf, fo, va + 4, 0x00641821, 0xa4700000)              # sh s0, 0(v1)
     _put(elf, fo, FS_HOOK, j_word(A('fastslow')), 0x2e410007)
     _put(elf, fo, FS_HOOK + 4, 0, 0x54200007)
     for va, var, old in ((SCORE_GREAT, C_GREAT, (0x3c020007, 0x3442a120)),
